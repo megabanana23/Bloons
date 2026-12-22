@@ -1,13 +1,13 @@
 // Main Application Bootstrap — Wires Simulation, Renderer, Audio, Input, UI, and P2P Multiplayer
 
-import { GameSimulation, PLAYER_COLORS } from './engine/simulation.js';
-import { GameRenderer } from './engine/renderer.js';
-import { SoundEngine } from './engine/audio.js';
-import { InputManager } from './input/inputManager.js';
-import { MultiplayerManager } from './net/multiplayer.js';
-import { UIController } from './ui/uiController.js';
-import { WORLD_WIDTH, WORLD_HEIGHT } from './config/maps.js';
-import { TOWER_DEFS } from './config/towers.js';
+import { GameSimulation, PLAYER_COLORS } from './engine/simulation.js?v=1.4';
+import { GameRenderer } from './engine/renderer.js?v=1.4';
+import { SoundEngine } from './engine/audio.js?v=1.4';
+import { InputManager } from './input/inputManager.js?v=1.4';
+import { MultiplayerManager } from './net/multiplayer.js?v=1.4';
+import { UIController } from './ui/uiController.js?v=1.4';
+import { WORLD_WIDTH, WORLD_HEIGHT } from './config/maps.js?v=1.4';
+import { TOWER_DEFS } from './config/towers.js?v=1.4';
 
 class BloonsApp {
   constructor() {
@@ -352,12 +352,15 @@ class BloonsApp {
 
   startHostCoopMatch() {
     this.sound.unlock();
+    // Sync directly from live lobby UI controls right before launch so nothing can go stale
+    const liveUi = this.ui.getLobbySelectedSettings();
+    Object.assign(this.mp.lobbySettings, liveUi);
     const s = this.mp.lobbySettings;
     this.sim = new GameSimulation({
       mapId: s.mapId,
       difficultyId: s.difficultyId,
-      splitZones: s.splitZones,
-      sharedCash: s.sharedCash,
+      splitZones: Boolean(s.splitZones),
+      sharedCash: Boolean(s.sharedCash),
       players: this.mp.players.map((p) => ({
         id: p.id,
         name: p.name,

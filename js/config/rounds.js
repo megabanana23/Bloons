@@ -1,7 +1,7 @@
 // 40 handcrafted classic Bloons TD rounds + endless Freeplay generator
 // Each wave entry: { type, count, spacing, delay?, camo?, regrow?, path? }
 
-import { getTeamScaling } from './maps.js';
+import { getTeamScaling } from './maps.js?v=1.4';
 
 const CURATED_ROUNDS = [
   // Round 1

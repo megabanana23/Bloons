@@ -8,12 +8,12 @@ import {
   getBloonIndex,
   getBloonByIndex,
   getRegrowParent,
-} from '../config/bloons.js';
+} from '../config/bloons.js?v=1.4';
 import {
   TOWER_DEFS,
   TARGET_MODES,
   computeTowerStats,
-} from '../config/towers.js';
+} from '../config/towers.js?v=1.4';
 import {
   MAPS,
   DIFFICULTIES,
@@ -22,9 +22,9 @@ import {
   TRACK_HALF_WIDTH,
   getCoopZone,
   getTeamScaling,
-} from '../config/maps.js';
-import { getRoundSpawns, getRoundBonusCash } from '../config/rounds.js';
-import { TrackPath, distanceToPolyline } from './path.js';
+} from '../config/maps.js?v=1.4';
+import { getRoundSpawns, getRoundBonusCash } from '../config/rounds.js?v=1.4';
+import { TrackPath, distanceToPolyline } from './path.js?v=1.4';
 
 export const PLAYER_COLORS = ['#ff595e', '#1982c4', '#2ec4b6', '#ffca3a'];
 
@@ -116,9 +116,10 @@ export class GameSimulation {
   }
 
   getPlayerCash(playerId) {
+    if (this.sharedCash) return this.teamCash;
     const player = this.getPlayer(playerId);
     if (!player) return 0;
-    return this.sharedCash ? this.teamCash : player.cash;
+    return player.cash;
   }
 
   addPlayerCash(playerId, delta) {

@@ -4,7 +4,7 @@
 //   2. 'direct' - Zero-server Direct WebRTC Offer/Answer code exchange (works even if signaling servers are blocked)
 //   3. 'local'  - BroadcastChannel Multi-Tab Co-op on the same device (zero network, instant testing & play)
 
-import { PLAYER_COLORS } from '../engine/simulation.js';
+import { PLAYER_COLORS } from '../engine/simulation.js?v=1.4';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PEER_PREFIX = 'btdwebcoop-';

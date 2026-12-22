@@ -1,14 +1,14 @@
 // Crisp High-DPI HTML5 Canvas Renderer for Bloons Tower Defense
 // Renders maps (cached offscreen), co-op zones, animated towers, glossy bloons, VFX, and cursors.
 
-import { BLOON_TYPES } from '../config/bloons.js';
-import { TOWER_DEFS, computeTowerStats } from '../config/towers.js';
+import { BLOON_TYPES } from '../config/bloons.js?v=1.4';
+import { TOWER_DEFS, computeTowerStats } from '../config/towers.js?v=1.4';
 import {
   WORLD_WIDTH,
   WORLD_HEIGHT,
   TRACK_HALF_WIDTH,
   getCoopZone,
-} from '../config/maps.js';
+} from '../config/maps.js?v=1.4';
 
 export class GameRenderer {
   constructor(canvas) {

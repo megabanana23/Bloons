@@ -2,8 +2,8 @@
 // Enables 100% playable Bloons TD with keyboard-only (e.g. phone/tablet + Bluetooth keyboard),
 // touch-only, or mouse+keyboard without ever hijacking text inputs!
 
-import { WORLD_WIDTH, WORLD_HEIGHT } from '../config/maps.js';
-import { TOWER_LIST } from '../config/towers.js';
+import { WORLD_WIDTH, WORLD_HEIGHT } from '../config/maps.js?v=1.4';
+import { TOWER_LIST } from '../config/towers.js?v=1.4';
 
 export class InputManager {
   constructor(canvas, renderer, callbacks) {

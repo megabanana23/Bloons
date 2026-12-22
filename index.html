@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/style.css?v=1.4" />
 </head>
 <body>
   <!-- ==================== MENU / LOBBY SCREEN ==================== -->
@@ -25,7 +25,7 @@
 
     <div class="menu-container">
       <header class="menu-header">
-        <div class="brand-badge">BROWSER EDITION • SOLO &amp; 4P CO-OP</div>
+        <div class="brand-badge">BROWSER EDITION • SOLO &amp; 4P CO-OP • v1.4</div>
         <h1 class="game-title">BLOONS WEB TD</h1>
         <p class="game-subtitle">Pop every wave solo or team up with friends — Touch, Mouse &amp; Full Mobile Keyboard Ready</p>
       </header>
@@ -183,13 +183,14 @@
                     <option value="hard">Hard (40 Rds)</option>
                   </select>
                 </label>
-                <label class="setting-field">
+                <div class="setting-field">
                   <span>Cash System</span>
-                  <select id="lobby-cash-mode" class="select-input">
-                    <option value="split" selected>Split Cash (Individual + $100 Gifting)</option>
-                    <option value="shared">Shared Pool (One Team Bank)</option>
-                  </select>
-                </label>
+                  <div id="lobby-cash-mode" class="cash-mode-toggle" role="group" aria-label="Cash System">
+                    <button type="button" class="cash-mode-btn active" data-cash-mode="split">Split Cash</button>
+                    <button type="button" class="cash-mode-btn" data-cash-mode="shared">Shared Pool</button>
+                  </div>
+                  <small id="lobby-cash-desc" class="setting-subnote">Individual wallets + $100 gifting</small>
+                </div>
                 <label class="setting-field checkbox-field">
                   <input id="lobby-split-zones" type="checkbox" />
                   <span>Split Map Zones (each player defends their territory)</span>
@@ -435,6 +436,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js"></script>
+  <script type="module" src="./js/main.js?v=1.4"></script>
 </body>
 </html>

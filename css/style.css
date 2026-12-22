@@ -652,6 +652,41 @@ kbd {
   gap: 8px;
 }
 
+.cash-mode-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.cash-mode-btn {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--cream-2);
+  color: var(--ink);
+  font-weight: 900;
+  font-size: 0.84rem;
+  border: 2px solid #cbbda2;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.cash-mode-btn.active {
+  background: var(--blue);
+  color: #ffffff;
+  border-color: var(--blue-dark);
+  box-shadow: 0 2px 0 var(--blue-dark);
+}
+
+.cash-mode-btn:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.setting-subnote {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
 .scaling-banner {
   margin-top: 2px;
   padding: 7px 10px;

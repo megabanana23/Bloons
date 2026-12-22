@@ -6,10 +6,10 @@ import {
   WORLD_WIDTH,
   WORLD_HEIGHT,
   formatTeamScalingSummary,
-} from '../config/maps.js';
-import { TOWER_DEFS, TOWER_LIST, TARGET_LABELS } from '../config/towers.js';
-import { ROUND_HINTS } from '../config/rounds.js';
-import { MultiplayerManager } from '../net/multiplayer.js';
+} from '../config/maps.js?v=1.4';
+import { TOWER_DEFS, TOWER_LIST, TARGET_LABELS } from '../config/towers.js?v=1.4';
+import { ROUND_HINTS } from '../config/rounds.js?v=1.4';
+import { MultiplayerManager } from '../net/multiplayer.js?v=1.4';
 
 const TOWER_EMOJIS = {
   dart: '🎯',
@@ -105,6 +105,7 @@ export class UIController {
       lobbyMapSelect: id('lobby-map-select'),
       lobbyDiffSelect: id('lobby-diff-select'),
       lobbyCashMode: id('lobby-cash-mode'),
+      lobbyCashDesc: id('lobby-cash-desc'),
       lobbySplitZones: id('lobby-split-zones'),
       lobbyScalingInfo: id('lobby-scaling-info'),
       lobbyWaitMsg: id('lobby-wait-msg'),
@@ -391,8 +392,13 @@ export class UIController {
     this.el.lobbyDiffSelect.addEventListener('change', () => {
       this.h.onLobbySettingChange?.({ difficultyId: this.el.lobbyDiffSelect.value });
     });
-    this.el.lobbyCashMode.addEventListener('change', () => {
-      this.h.onLobbySettingChange?.({ sharedCash: this.el.lobbyCashMode.value === 'shared' });
+    this.el.lobbyCashMode.querySelectorAll('.cash-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        const isShared = btn.dataset.cashMode === 'shared';
+        this.setLobbyCashModeUI(isShared, true);
+        this.h.onLobbySettingChange?.({ sharedCash: isShared });
+      });
     });
     this.el.lobbySplitZones.addEventListener('change', () => {
       this.h.onLobbySettingChange?.({ splitZones: this.el.lobbySplitZones.checked });
@@ -532,12 +538,11 @@ export class UIController {
 
     this.el.lobbyMapSelect.value = lobbyState.mapId;
     this.el.lobbyDiffSelect.value = lobbyState.difficultyId;
-    this.el.lobbyCashMode.value = lobbyState.sharedCash ? 'shared' : 'split';
+    this.setLobbyCashModeUI(Boolean(lobbyState.sharedCash), isHost);
     this.el.lobbySplitZones.checked = Boolean(lobbyState.splitZones);
 
     this.el.lobbyMapSelect.disabled = !isHost;
     this.el.lobbyDiffSelect.disabled = !isHost;
-    this.el.lobbyCashMode.disabled = !isHost;
     this.el.lobbySplitZones.disabled = !isHost;
 
     if (this.el.lobbyScalingInfo) {
@@ -552,6 +557,30 @@ export class UIController {
         ? `${lobbyState.players.length} players ready! Launch whenever you're set.`
         : 'Share your room code with friends (or start now — friends can even join mid-game!).'
       : 'Connected! Waiting for Host to start the match...';
+  }
+
+  setLobbyCashModeUI(isShared, isHost) {
+    this.el.lobbyCashMode.querySelectorAll('.cash-mode-btn').forEach((btn) => {
+      const btnIsShared = btn.dataset.cashMode === 'shared';
+      btn.classList.toggle('active', btnIsShared === isShared);
+      btn.setAttribute('aria-pressed', String(btnIsShared === isShared));
+      btn.disabled = !isHost;
+    });
+    if (this.el.lobbyCashDesc) {
+      this.el.lobbyCashDesc.textContent = isShared
+        ? 'One shared team bank — everyone spends & earns together'
+        : 'Individual wallets + $100 gifting';
+    }
+  }
+
+  getLobbySelectedSettings() {
+    const sharedBtn = this.el.lobbyCashMode.querySelector('.cash-mode-btn[data-cash-mode="shared"]');
+    return {
+      mapId: this.el.lobbyMapSelect.value,
+      difficultyId: this.el.lobbyDiffSelect.value,
+      splitZones: Boolean(this.el.lobbySplitZones.checked),
+      sharedCash: Boolean(sharedBtn && sharedBtn.classList.contains('active')),
+    };
   }
 
   hideLobby() {
