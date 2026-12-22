@@ -34,6 +34,87 @@ export const DIFFICULTIES = {
   },
 };
 
+const TEAM_SCALING_TIERS = {
+  1: {
+    teamSize: 1,
+    label: 'Solo',
+    densityMult: 1.0,
+    spacingMult: 1.0,
+    speedMult: 1.0,
+    hpMult: 1.0,
+    costMult: 1.0,
+    cashPerPopMult: 1.0,
+    livesMult: 1.0,
+    extraMoabs: 0,
+  },
+  2: {
+    teamSize: 2,
+    label: '2P Scaled',
+    densityMult: 1.3,
+    spacingMult: 0.86,
+    speedMult: 1.08,
+    hpMult: 1.35,
+    costMult: 1.05,
+    cashPerPopMult: 0.85,
+    livesMult: 0.9,
+    extraMoabs: 1,
+  },
+  3: {
+    teamSize: 3,
+    label: '3P Scaled',
+    densityMult: 1.6,
+    spacingMult: 0.76,
+    speedMult: 1.15,
+    hpMult: 1.75,
+    costMult: 1.1,
+    cashPerPopMult: 0.75,
+    livesMult: 0.8,
+    extraMoabs: 2,
+  },
+  4: {
+    teamSize: 4,
+    label: '4P Scaled',
+    densityMult: 1.9,
+    spacingMult: 0.68,
+    speedMult: 1.22,
+    hpMult: 2.2,
+    costMult: 1.15,
+    cashPerPopMult: 0.68,
+    livesMult: 0.75,
+    extraMoabs: 3,
+  },
+};
+
+export function getTeamScaling(playerCount = 1) {
+  const n = Math.max(1, Math.floor(playerCount || 1));
+  if (TEAM_SCALING_TIERS[n]) return TEAM_SCALING_TIERS[n];
+  const extra = n - 4;
+  return {
+    teamSize: n,
+    label: `${n}P Scaled`,
+    densityMult: Number((1.9 + extra * 0.3).toFixed(2)),
+    spacingMult: Math.max(0.5, Number((0.68 - extra * 0.04).toFixed(2))),
+    speedMult: Number((1.22 + extra * 0.06).toFixed(2)),
+    hpMult: Number((2.2 + extra * 0.45).toFixed(2)),
+    costMult: Number((1.15 + extra * 0.05).toFixed(2)),
+    cashPerPopMult: Math.max(0.5, Number((0.68 - extra * 0.04).toFixed(2))),
+    livesMult: Math.max(0.6, Number((0.75 - extra * 0.05).toFixed(2))),
+    extraMoabs: 3 + extra,
+  };
+}
+
+export function formatTeamScalingSummary(playerCount = 1) {
+  const s = getTeamScaling(playerCount);
+  if (s.teamSize <= 1) {
+    return 'Solo (1P): Standard bloon count, speed & boss HP';
+  }
+  const bloonsPct = Math.round((s.densityMult - 1) * 100);
+  const spdPct = Math.round((s.speedMult - 1) * 100);
+  const costPct = Math.round((s.costMult - 1) * 100);
+  const r40Moabs = 1 + s.extraMoabs;
+  return `${s.teamSize}P Difficulty: +${bloonsPct}% bloons • +${spdPct}% speed • ${s.hpMult}x boss HP • +${costPct}% tower cost • ${r40Moabs} MOABs on R40`;
+}
+
 export const MAPS = {
   meadow: {
     id: 'meadow',

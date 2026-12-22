@@ -21,6 +21,7 @@ import {
   WORLD_HEIGHT,
   TRACK_HALF_WIDTH,
   getCoopZone,
+  getTeamScaling,
 } from '../config/maps.js';
 import { getRoundSpawns, getRoundBonusCash } from '../config/rounds.js';
 import { TrackPath, distanceToPolyline } from './path.js';
@@ -65,9 +66,14 @@ export class GameSimulation {
       placingType: null,
     }));
 
-    // Core match state
-    this.lives = this.difficulty.startLives;
-    this.maxLives = this.difficulty.startLives;
+    this.teamScale = getTeamScaling(this.players.length);
+
+    // Core match state (team matches scale lives down slightly as squad size grows)
+    const scaledLives = this.teamScale.teamSize <= 1
+      ? this.difficulty.startLives
+      : Math.max(20, Math.round((this.difficulty.startLives * this.teamScale.livesMult) / 5) * 5);
+    this.lives = scaledLives;
+    this.maxLives = scaledLives;
     this.round = 0;
     this.winRound = this.difficulty.winRound;
     this.freeplay = false;
@@ -137,10 +143,19 @@ export class GameSimulation {
     return this.players.findIndex((p) => p.id === playerId);
   }
 
+  refreshTeamScaling() {
+    this.teamScale = getTeamScaling(this.players.length);
+  }
+
+  getScaledBloonHp(def) {
+    if (!def || def.hp <= 1) return def?.hp || 1;
+    return Math.max(def.hp, Math.round(def.hp * this.teamScale.hpMult));
+  }
+
   getTowerCost(typeId) {
     const def = TOWER_DEFS[typeId];
     if (!def) return 999999;
-    return Math.round((def.cost * this.difficulty.costMult) / 5) * 5;
+    return Math.round((def.cost * this.difficulty.costMult * this.teamScale.costMult) / 5) * 5;
   }
 
   getUpgradeCost(typeId, pathKey, nextTierIndex) {
@@ -148,7 +163,7 @@ export class GameSimulation {
     if (!def) return 999999;
     const upg = def.upgrades[pathKey]?.[nextTierIndex];
     if (!upg) return 999999;
-    return Math.round((upg.cost * this.difficulty.costMult) / 5) * 5;
+    return Math.round((upg.cost * this.difficulty.costMult * this.teamScale.costMult) / 5) * 5;
   }
 
   canPlaceTower(typeId, x, y, playerId) {
@@ -215,7 +230,7 @@ export class GameSimulation {
     // Cash check
     const player = this.getPlayer(playerId);
     const cost = this.getTowerCost(typeId);
-    if (!player || this.getPlayerCash(playerId) < cost) {
+    if (!player || Math.floor(this.getPlayerCash(playerId)) < cost) {
       return { ok: false, reason: `Need $${cost}` };
     }
 
@@ -278,7 +293,7 @@ export class GameSimulation {
 
     const cost = this.getUpgradeCost(tower.type, pathKey, curTier);
     const payer = this.getPlayer(requesterId);
-    if (!payer || this.getPlayerCash(requesterId) < cost) return { ok: false, reason: `Need $${cost}` };
+    if (!payer || Math.floor(this.getPlayerCash(requesterId)) < cost) return { ok: false, reason: `Need $${cost}` };
 
     this.addPlayerCash(requesterId, -cost);
     tower.totalSpent += cost;
@@ -371,6 +386,7 @@ export class GameSimulation {
       }
     }
 
+    this.refreshTeamScaling();
     this.emitEvent({
       type: 'playerKicked',
       playerId: removed.id,
@@ -391,7 +407,8 @@ export class GameSimulation {
     this.round += 1;
     this.waveActive = true;
     this.waveTime = 0;
-    this.spawnQueue = getRoundSpawns(this.round, this.paths.length);
+    this.refreshTeamScaling();
+    this.spawnQueue = getRoundSpawns(this.round, this.paths.length, this.players.length);
     this.totalWaveSpawns = this.spawnQueue.length;
     this.spawnedInWave = 0;
 
@@ -530,6 +547,7 @@ export class GameSimulation {
 
   spawnBloon(typeId, pathIdx, dist = 0, options = {}) {
     const def = BLOON_TYPES[typeId] || BLOON_TYPES.red;
+    const scaledHp = this.getScaledBloonHp(def);
     const path = this.paths[pathIdx] || this.paths[0];
     const pos = path.sampleAtDistance(dist);
     const bloon = {
@@ -541,8 +559,8 @@ export class GameSimulation {
       x: pos.x,
       y: pos.y,
       angle: pos.angle,
-      hp: def.hp,
-      maxHp: def.hp,
+      hp: scaledHp,
+      maxHp: scaledHp,
       camo: Boolean(options.camo),
       regrow: Boolean(options.regrow),
       regrowTimer: options.regrow ? 3.2 : 0,
@@ -597,7 +615,7 @@ export class GameSimulation {
         b.frozen = Math.max(0, b.frozen - simDt);
         continue;
       }
-      let spd = def.speed * this.difficulty.speedMult;
+      let spd = def.speed * this.difficulty.speedMult * this.teamScale.speedMult;
       if (b.permafrost) spd *= 0.62;
       if (b.arcticSlow > 0) spd *= 0.55;
       b.dist += spd * simDt;
@@ -653,8 +671,9 @@ export class GameSimulation {
           if (parent && BLOON_ORDER.indexOf(parent) <= BLOON_ORDER.indexOf(b.origType)) {
             b.type = parent;
             const pDef = BLOON_TYPES[parent];
-            b.hp = pDef.hp;
-            b.maxHp = pDef.hp;
+            const pHp = this.getScaledBloonHp(pDef);
+            b.hp = pHp;
+            b.maxHp = pHp;
           }
         }
       }
@@ -664,7 +683,7 @@ export class GameSimulation {
         continue;
       }
 
-      let spd = def.speed * this.difficulty.speedMult;
+      let spd = def.speed * this.difficulty.speedMult * this.teamScale.speedMult;
       if (b.permafrost) spd *= 0.6;
       if (b.arcticSlow > 0) spd *= 0.5;
       b.dist += spd * dt;
@@ -1329,8 +1348,9 @@ export class GameSimulation {
     const owner = this.getPlayer(tower.ownerId);
     if (owner) {
       owner.pops += popCount;
-      // Classic BTD economy: $1 per pop (scaled slightly in late freeplay)
-      const cashGain = this.round > 50 ? Math.max(1, Math.round(popCount * 0.5)) : popCount;
+      // Classic BTD economy scaled by team size (fractional cash accumulates smoothly)
+      const baseRate = this.round > 50 ? 0.5 : 1.0;
+      const cashGain = popCount * baseRate * this.teamScale.cashPerPopMult;
       this.addPlayerCash(owner.id, cashGain);
     }
   }
@@ -1466,6 +1486,7 @@ export class GameSimulation {
     this.status = snap.status;
     this._clientWaveProgress = snap.waveProgress || 0;
     this.players = snap.players;
+    this.refreshTeamScaling();
 
     // Rebuild towers with computed stats
     this.towers = snap.towers.map((t) => ({
@@ -1478,6 +1499,7 @@ export class GameSimulation {
       const [id, typeIdx, pathIdx, dist, hp, flags] = tuple;
       const type = getBloonByIndex(typeIdx);
       const def = BLOON_TYPES[type];
+      const maxHp = Math.max(hp, this.getScaledBloonHp(def));
       const path = this.paths[pathIdx] || this.paths[0];
       const pos = path.sampleAtDistance(dist);
       return {
@@ -1490,7 +1512,7 @@ export class GameSimulation {
         y: pos.y,
         angle: pos.angle,
         hp,
-        maxHp: def.hp,
+        maxHp,
         camo: Boolean(flags & 1),
         regrow: Boolean(flags & 2),
         frozen: (flags & 4) ? 0.5 : 0,

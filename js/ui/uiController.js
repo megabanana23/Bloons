@@ -1,6 +1,12 @@
 // UI Controller: Menu, Co-op Lobby, Adaptive HUD, Tower Shop, Inspector, Chat, & Modals
 
-import { MAPS, MAP_LIST, WORLD_WIDTH, WORLD_HEIGHT } from '../config/maps.js';
+import {
+  MAPS,
+  MAP_LIST,
+  WORLD_WIDTH,
+  WORLD_HEIGHT,
+  formatTeamScalingSummary,
+} from '../config/maps.js';
 import { TOWER_DEFS, TOWER_LIST, TARGET_LABELS } from '../config/towers.js';
 import { ROUND_HINTS } from '../config/rounds.js';
 import { MultiplayerManager } from '../net/multiplayer.js';
@@ -100,6 +106,7 @@ export class UIController {
       lobbyDiffSelect: id('lobby-diff-select'),
       lobbyCashMode: id('lobby-cash-mode'),
       lobbySplitZones: id('lobby-split-zones'),
+      lobbyScalingInfo: id('lobby-scaling-info'),
       lobbyWaitMsg: id('lobby-wait-msg'),
       btnStartCoop: id('btn-start-coop'),
 
@@ -108,7 +115,9 @@ export class UIController {
       hudCashPill: id('hud-cash-pill'),
       hudCash: id('hud-cash'),
       hudCashTag: id('hud-cash-tag'),
+      hudRoundPill: id('hud-round-pill'),
       hudRound: id('hud-round'),
+      hudScaleTag: id('hud-scale-tag'),
       hudWaveBar: id('hud-wave-bar'),
       hudCoopBar: id('hud-coop-bar'),
       btnStartWave: id('btn-start-wave'),
@@ -531,6 +540,12 @@ export class UIController {
     this.el.lobbyCashMode.disabled = !isHost;
     this.el.lobbySplitZones.disabled = !isHost;
 
+    if (this.el.lobbyScalingInfo) {
+      const pCount = lobbyState.players.length;
+      this.el.lobbyScalingInfo.textContent = formatTeamScalingSummary(pCount);
+      this.el.lobbyScalingInfo.classList.toggle('scaled-hard', pCount >= 3);
+    }
+
     this.el.btnStartCoop.classList.toggle('hidden', !isHost);
     this.el.lobbyWaitMsg.textContent = isHost
       ? lobbyState.players.length > 1
@@ -563,7 +578,8 @@ export class UIController {
     const waveProg = sim.isClientReplica ? (sim._clientWaveProgress || 0) : sim.getWaveProgress();
 
     // 1. Top HUD Bar
-    const hudKey = `${sim.lives}|${cash}|${isSharedPool}|${sim.round}|${sim.winRound}|${sim.waveActive}|${sim.speed}|${sim.autoStart}|${uiState.muted}|${mp.isMultiplayer()}`;
+    const teamSize = sim.players.length;
+    const hudKey = `${sim.lives}|${cash}|${isSharedPool}|${teamSize}|${sim.round}|${sim.winRound}|${sim.waveActive}|${sim.speed}|${sim.autoStart}|${uiState.muted}|${mp.isMultiplayer()}`;
     if (hudKey !== this._lastHudKey) {
       this._lastHudKey = hudKey;
       this.el.hudLives.textContent = String(sim.lives);
@@ -575,6 +591,13 @@ export class UIController {
       this.el.hudRound.textContent = sim.freeplay
         ? `R ${sim.round} ∞`
         : `R ${sim.round}/${sim.winRound}`;
+      if (this.el.hudScaleTag) {
+        this.el.hudScaleTag.classList.toggle('hidden', teamSize <= 1);
+        this.el.hudScaleTag.textContent = `${teamSize}P`;
+      }
+      if (this.el.hudRoundPill) {
+        this.el.hudRoundPill.title = formatTeamScalingSummary(teamSize);
+      }
 
       this.el.btnStartWave.classList.toggle('wave-live', sim.waveActive);
       this.el.btnWaveLabel.textContent = sim.waveActive ? `Wave ${sim.round}` : '▶ Play';
@@ -696,7 +719,7 @@ export class UIController {
   }
 
   renderShop(sim, cash, placingType) {
-    const shopKey = `${cash}|${placingType || ''}|${sim.difficultyId}`;
+    const shopKey = `${cash}|${placingType || ''}|${sim.difficultyId}|${sim.players.length}`;
     if (shopKey === this._lastShopKey) return;
     this._lastShopKey = shopKey;
 

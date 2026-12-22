@@ -238,26 +238,30 @@ test('Shared Cash Pool mode shares one team bank across all players without dupl
   assert.equal(hostSim.getPlayerCash('host'), startPool);
   assert.equal(hostSim.getPlayerCash('guest'), startPool);
 
-  // Alice places Dart Monkey ($200) -> BOTH see teamCash drop by $200
-  assert.equal(hostSim.placeTower('dart', 180, 180, 'host').ok, true);
-  assert.equal(hostSim.teamCash, startPool - 200);
-  assert.equal(hostSim.getPlayerCash('guest'), startPool - 200);
+  const dartCost = hostSim.getTowerCost('dart');
+  const tackCost = hostSim.getTowerCost('tack');
 
-  // Bob places Tack Shooter ($280) -> BOTH see teamCash drop by $280
+  // Alice places Dart Monkey -> BOTH see teamCash drop by dartCost
+  assert.equal(hostSim.placeTower('dart', 180, 180, 'host').ok, true);
+  assert.equal(hostSim.teamCash, startPool - dartCost);
+  assert.equal(hostSim.getPlayerCash('guest'), startPool - dartCost);
+
+  // Bob places Tack Shooter -> BOTH see teamCash drop by tackCost
   const tackRes = hostSim.placeTower('tack', 300, 180, 'guest');
   assert.equal(tackRes.ok, true);
-  assert.equal(hostSim.teamCash, startPool - 480);
-  assert.equal(hostSim.getPlayerCash('host'), startPool - 480);
+  assert.equal(hostSim.teamCash, startPool - dartCost - tackCost);
+  assert.equal(hostSim.getPlayerCash('host'), startPool - dartCost - tackCost);
 
   // Cash gifting is disabled in Shared Pool
   assert.equal(hostSim.sendCash('host', 'guest', 100).ok, false);
 
-  // Popping bloons adds $1 per pop directly to team pool while tracking individual pops
+  // Popping bloons adds scaled pop cash directly to team pool while tracking individual pops
   const b = hostSim.spawnBloon('green', 0, 100);
   hostSim.damageBloon(b, 3, 'normal', tackRes.tower);
   assert.equal(hostSim.getPlayer('guest').pops, 3);
   assert.equal(hostSim.getPlayer('host').pops, 0);
-  assert.equal(hostSim.teamCash, startPool - 480 + 3);
+  const expectedPopCash = 3 * hostSim.teamScale.cashPerPopMult;
+  assert.ok(Math.abs(hostSim.teamCash - (startPool - dartCost - tackCost + expectedPopCash)) < 1e-6);
 
   // Kicking Bob must NOT duplicate team cash!
   const beforeKickPool = hostSim.teamCash;
@@ -276,7 +280,50 @@ test('Shared Cash Pool mode shares one team bank across all players without dupl
   });
   clientSim.applySnapshot(snap);
   assert.equal(clientSim.sharedCash, true);
-  assert.equal(clientSim.teamCash, beforeKickPool);
+  assert.equal(clientSim.teamCash, Math.floor(beforeKickPool));
+});
+
+test('Team matches scale difficulty strictly harder across 1P, 2P, 3P, and 4P squads', () => {
+  const mkPlayers = (n) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `p${i + 1}`,
+      name: `P${i + 1}`,
+      color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+    }));
+
+  const sims = [1, 2, 3, 4].map((n) => new GameSimulation({
+    mapId: 'meadow',
+    difficultyId: 'medium',
+    players: mkPlayers(n),
+  }));
+
+  // 1. Lives decrease as squad size increases (100 -> 90 -> 80 -> 75)
+  assert.deepEqual(sims.map((s) => s.lives), [100, 90, 80, 75]);
+
+  // 2. Tower costs scale upward ($200 -> $210 -> $220 -> $230)
+  assert.deepEqual(sims.map((s) => s.getTowerCost('dart')), [200, 210, 220, 230]);
+
+  // 3. Boss (MOAB) & Ceramic HP scale upward with team size
+  const moabHps = sims.map((s) => s.spawnBloon('moab', 0, 0).hp);
+  const ceramHps = sims.map((s) => s.spawnBloon('ceramic', 0, 0).hp);
+  assert.deepEqual(moabHps, [200, 270, 350, 440]);
+  assert.deepEqual(ceramHps, [10, 14, 18, 22]);
+
+  // 4. Bloon movement speed strictly increases with team size
+  const dists = sims.map((s) => {
+    const red = s.spawnBloon('red', 0, 0);
+    s.stepFixed(1.0);
+    return red.dist;
+  });
+  assert.ok(dists[0] < dists[1] && dists[1] < dists[2] && dists[2] < dists[3]);
+
+  // 5. Wave bloon density (R1) and MOAB count (R40) scale strictly upward
+  const r1Counts = [1, 2, 3, 4].map((n) => getRoundSpawns(1, 1, n).length);
+  assert.deepEqual(r1Counts, [16, 21, 26, 30]);
+  const r40Moabs = [1, 2, 3, 4].map(
+    (n) => getRoundSpawns(40, 1, n).filter((e) => e.type === 'moab').length
+  );
+  assert.deepEqual(r40Moabs, [1, 2, 3, 4]);
 });
 
 test('All 8 tower definitions compute valid upgrade stats across all tiers and rounds generate cleanly past 40', () => {

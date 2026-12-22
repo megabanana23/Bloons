@@ -194,6 +194,9 @@
                   <input id="lobby-split-zones" type="checkbox" />
                   <span>Split Map Zones (each player defends their territory)</span>
                 </label>
+                <div id="lobby-scaling-info" class="scaling-banner">
+                  Solo (1P): Standard bloon count, speed &amp; boss HP
+                </div>
               </div>
             </div>
           </div>
@@ -221,8 +224,11 @@
           <span id="hud-cash">650</span>
           <span id="hud-cash-tag" class="shared-cash-tag hidden">TEAM</span>
         </div>
-        <div class="stat-pill stat-round" title="Current Round">
-          <span id="hud-round">R 0/40</span>
+        <div id="hud-round-pill" class="stat-pill stat-round" title="Current Round">
+          <div class="round-top-line">
+            <span id="hud-round">R 0/40</span>
+            <span id="hud-scale-tag" class="scale-tag hidden">2P</span>
+          </div>
           <div class="wave-progress-track">
             <div id="hud-wave-bar" class="wave-progress-fill"></div>
           </div>

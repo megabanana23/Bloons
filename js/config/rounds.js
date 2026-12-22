@@ -1,6 +1,8 @@
 // 40 handcrafted classic Bloons TD rounds + endless Freeplay generator
 // Each wave entry: { type, count, spacing, delay?, camo?, regrow?, path? }
 
+import { getTeamScaling } from './maps.js';
+
 const CURATED_ROUNDS = [
   // Round 1
   [{ type: 'red', count: 16, spacing: 0.65 }],
@@ -232,24 +234,82 @@ export const ROUND_HINTS = {
 
 /**
  * Build a flat, sorted spawn schedule for roundNumber (1-based).
+ * Scales wave density, spacing, reinforcements, and boss MOABs with teamSize (1-4+ players).
  * Supports endless Freeplay scaling past Round 40.
  */
-export function getRoundSpawns(roundNumber, pathCount = 1) {
-  let groups;
+export function getRoundSpawns(roundNumber, pathCount = 1, teamSize = 1) {
+  const scale = getTeamScaling(teamSize);
+  let baseGroups;
   if (roundNumber >= 1 && roundNumber <= CURATED_ROUNDS.length) {
-    groups = CURATED_ROUNDS[roundNumber - 1];
+    baseGroups = CURATED_ROUNDS[roundNumber - 1];
   } else {
     // Freeplay scaling
     const extra = Math.max(1, roundNumber - CURATED_ROUNDS.length);
     const moabCount = Math.floor(1 + extra * 0.65);
     const ceramCount = Math.floor(8 + extra * 2.5);
     const rainCount = Math.floor(16 + extra * 3);
-    groups = [
+    baseGroups = [
       { type: 'rainbow', count: rainCount, spacing: Math.max(0.1, 0.26 - extra * 0.008), regrow: extra % 3 === 0 },
       { type: 'ceramic', count: ceramCount, spacing: Math.max(0.16, 0.45 - extra * 0.015), delay: 2.2, camo: extra % 4 === 0 },
       { type: 'lead', count: 10 + extra * 2, spacing: 0.28, delay: 3.5, camo: extra % 2 === 0 },
       { type: 'moab', count: moabCount, spacing: Math.max(1.2, 3.2 - extra * 0.12), delay: 4.0 },
     ];
+  }
+
+  // Clone & scale groups for co-op team sizes
+  const groups = baseGroups.map((g) => {
+    if (scale.teamSize <= 1) return g;
+    const isMoab = g.type === 'moab';
+    const scaledCount = isMoab
+      ? g.count + scale.extraMoabs
+      : Math.max(1, Math.round(g.count * scale.densityMult));
+    const scaledSpacing = isMoab
+      ? Math.max(1.3, (g.spacing || 1.0) * (g.count === 1 ? 2.4 : scale.spacingMult))
+      : Math.max(0.06, g.spacing * scale.spacingMult);
+    const scaledDelay = (g.delay || 0) * (0.55 + 0.45 * scale.spacingMult);
+    return {
+      ...g,
+      count: scaledCount,
+      spacing: scaledSpacing,
+      delay: scaledDelay,
+    };
+  });
+
+  // Add escalating co-op reinforcement squads on mid/late rounds for 2P-4P teams
+  if (scale.teamSize >= 2 && roundNumber <= CURATED_ROUNDS.length) {
+    const extraPlayers = scale.teamSize - 1;
+    if (roundNumber >= 12 && roundNumber <= 19) {
+      groups.push({
+        type: roundNumber >= 16 ? 'pink' : 'yellow',
+        count: 3 * extraPlayers,
+        spacing: Math.max(0.14, 0.34 * scale.spacingMult),
+        delay: 2.2,
+      });
+    } else if (roundNumber >= 20 && roundNumber <= 27) {
+      groups.push({
+        type: roundNumber % 2 === 0 ? 'black' : 'white',
+        count: 3 * extraPlayers,
+        spacing: Math.max(0.16, 0.38 * scale.spacingMult),
+        delay: 2.6,
+        camo: scale.teamSize >= 3 && roundNumber >= 24,
+      });
+    } else if (roundNumber >= 28 && roundNumber <= 34) {
+      groups.push({
+        type: roundNumber % 2 === 0 ? 'lead' : 'zebra',
+        count: 3 * extraPlayers,
+        spacing: Math.max(0.16, 0.36 * scale.spacingMult),
+        delay: 2.4,
+        camo: scale.teamSize >= 3 && roundNumber === 33,
+      });
+    } else if (roundNumber >= 35 && roundNumber <= 39) {
+      groups.push({
+        type: roundNumber >= 38 ? 'ceramic' : 'rainbow',
+        count: 2 * extraPlayers,
+        spacing: Math.max(0.24, 0.55 * scale.spacingMult),
+        delay: 3.0,
+        regrow: scale.teamSize >= 4 && roundNumber === 36,
+      });
+    }
   }
 
   const events = [];

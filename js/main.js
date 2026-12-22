@@ -55,6 +55,7 @@ class BloonsApp {
             if (this.sim.sharedCash && this.sim.round <= 5) {
               this.sim.addPlayerCash(this.localPlayerId, 150);
             }
+            this.sim.refreshTeamScaling();
           } else {
             this.sim.getPlayer(playerId).connected = true;
           }
