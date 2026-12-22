@@ -156,7 +156,7 @@ export class MultiplayerManager {
 
   // ==================== DISCONNECT / RESET ====================
 
-  disconnect() {
+  disconnect(silent = false) {
     try {
       for (const conn of this.guestConns.values()) conn.close?.();
       this.guestConns.clear();
@@ -165,10 +165,12 @@ export class MultiplayerManager {
       this.peer?.destroy?.();
       this.peer = null;
       if (this.localChannel) {
-        if (this.role === 'guest') {
-          this.localChannel.postMessage({ type: 'leave', playerId: this.localPlayerId });
-        } else if (this.role === 'host') {
-          this.localChannel.postMessage({ type: 'hostClosed' });
+        if (!silent) {
+          if (this.role === 'guest') {
+            this.localChannel.postMessage({ type: 'leave', playerId: this.localPlayerId });
+          } else if (this.role === 'host') {
+            this.localChannel.postMessage({ type: 'hostClosed' });
+          }
         }
         this.localChannel.close();
         this.localChannel = null;
@@ -187,7 +189,9 @@ export class MultiplayerManager {
     this.transport = null;
     this.roomCode = '';
     this.players = [];
-    this.cb.onStatus?.('Disconnected');
+    if (!silent) {
+      this.cb.onStatus?.('Disconnected');
+    }
   }
 
   // ==================== 1. ONLINE ROOM (PeerJS WebRTC) ====================
@@ -663,18 +667,48 @@ export class MultiplayerManager {
     }
   }
 
+  kickPlayer(playerId, reason = 'You were kicked from the party by the host.') {
+    if (this.role !== 'host') return { ok: false, reason: 'Only the host can kick players.' };
+    if (!playerId || playerId === this.localPlayerId) {
+      return { ok: false, reason: 'Cannot kick the host.' };
+    }
+    const idx = this.players.findIndex((p) => p.id === playerId);
+    if (idx < 0 || this.players[idx].isHost) {
+      return { ok: false, reason: 'Player not found.' };
+    }
+
+    const [removed] = this.players.splice(idx, 1);
+    const conn = this.guestConns.get(playerId);
+    this.guestConns.delete(playerId);
+
+    if (conn) {
+      try {
+        conn.send({ type: 'kicked', reason });
+      } catch {
+        // Ignore send errors if already closing
+      }
+      setTimeout(() => {
+        try { conn.close?.(); } catch {}
+      }, 80);
+    }
+
+    this.broadcastLobby();
+    this.cb.onGuestKicked?.(playerId, removed.name);
+    return { ok: true, name: removed.name };
+  }
+
   handleGuestDisconnected(playerId) {
     this.guestConns.delete(playerId);
     const p = this.players.find((x) => x.id === playerId);
-    if (p) {
-      p.connected = false;
-    }
+    if (!p) return; // Already kicked and removed
+    p.connected = false;
     this.cb.onGuestLeft?.(playerId);
     this.broadcastLobby();
   }
 
   handleHostInboundMessage(senderId, msg) {
     if (!msg || typeof msg !== 'object') return;
+    if (!senderId || !this.guestConns.has(senderId)) return;
     if (msg.type === 'rename' && senderId) {
       const p = this.players.find((x) => x.id === senderId);
       if (p) {
@@ -725,6 +759,10 @@ export class MultiplayerManager {
       this.cb.onChat?.(msg);
     } else if (msg.type === 'rejected') {
       this.cb.onError?.(msg.reason || 'Unable to join room');
+    } else if (msg.type === 'kicked') {
+      const reason = msg.reason || 'You were kicked from the party by the host.';
+      this.disconnect(true);
+      this.cb.onKicked?.(reason);
     }
   }
 

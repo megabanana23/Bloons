@@ -66,6 +66,27 @@ class BloonsApp {
           }
         }
       },
+      onGuestKicked: (playerId, name) => {
+        if (this.inGame && this.sim && this.mp.role === 'host') {
+          this.sim.removePlayer(playerId, 'kicked');
+          this.broadcastHostSnapshot(true);
+        } else if (!this.inGame) {
+          this.ui?.setCoopStatus(`Removed ${name || 'player'} from the party.`, false);
+        }
+      },
+      onKicked: (reason) => {
+        const msg = reason || 'You were kicked from the party by the host.';
+        if (this.inGame) {
+          this.inGame = false;
+          this.sim = null;
+          this.placingType = null;
+          this.selectedTowerId = null;
+          this.ui?.showScreen('menu');
+        }
+        this.ui?.hideLobby();
+        this.ui?.switchMenuTab('coop');
+        this.ui?.setCoopStatus(msg, true);
+      },
       onHostDisconnected: () => {
         this.ui?.showToast('Host closed the room.');
         this.quitToMenu();
@@ -141,6 +162,7 @@ class BloonsApp {
         this.mp.disconnect();
         this.ui.hideLobby();
       },
+      onKickPlayer: (playerId) => this.kickPartyMember(playerId),
       onStartCoop: () => this.startHostCoopMatch(),
 
       // In-game handlers
@@ -491,8 +513,24 @@ class BloonsApp {
   togglePause(force) {
     if (!this.sim) return;
     const nextPaused = typeof force === 'boolean' ? force : !this.sim.paused;
-    this.ui.togglePauseModal(nextPaused, this.mp.isMultiplayer() ? this.mp.roomCode : '');
+    const partyInfo = this.mp.isMultiplayer()
+      ? {
+          players: this.sim.players,
+          localPlayerId: this.localPlayerId,
+          isHost: this.mp.role === 'host',
+        }
+      : null;
+    this.ui.togglePauseModal(nextPaused, this.mp.isMultiplayer() ? this.mp.roomCode : '', partyInfo);
     this.dispatchAction({ kind: 'pause', paused: nextPaused });
+  }
+
+  kickPartyMember(playerId) {
+    if (this.mp.role !== 'host') return;
+    const res = this.mp.kickPlayer(playerId);
+    if (!res.ok) {
+      if (this.inGame) this.ui.showToast(res.reason || 'Cannot kick player');
+      else this.ui.setCoopStatus(res.reason || 'Cannot kick player', true);
+    }
   }
 
   dispatchAction(action) {
@@ -626,6 +664,8 @@ class BloonsApp {
           this.ui.showToast(`${evt.fromName} sent $${evt.amount} to ${evt.toName}!`);
         } else if (evt.type === 'roundClear') {
           this.ui.showToast(`Round ${evt.round} Cleared! +$${evt.bonus} bonus`);
+        } else if (evt.type === 'playerKicked') {
+          this.ui.showToast(`${evt.name} was kicked from the party.`);
         }
       }
 

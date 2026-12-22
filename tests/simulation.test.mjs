@@ -177,6 +177,51 @@ test('Multiplayer Split Zones, Cash Transfer, and Host->Client Snapshot Sync wor
   }
 });
 
+test('Kicking a player removes them, transfers towers to host, and redistributes cash', () => {
+  const sim = new GameSimulation({
+    mapId: 'meadow',
+    difficultyId: 'medium',
+    splitZones: true,
+    players: [
+      { id: 'host', name: 'Alice', color: PLAYER_COLORS[0] },
+      { id: 'g1', name: 'Bob', color: PLAYER_COLORS[1] },
+      { id: 'g2', name: 'Cara', color: PLAYER_COLORS[2] },
+    ],
+  });
+
+  // Host cannot be removed
+  assert.equal(sim.removePlayer('host').ok, false);
+
+  // Bob places a tower in his center third zone (x=480)
+  const bobTowerRes = sim.placeTower('dart', 410, 260, 'g1');
+  assert.equal(bobTowerRes.ok, true);
+  const bobTower = bobTowerRes.tower;
+  const bobCashBefore = Math.floor(sim.getPlayer('g1').cash);
+  const hostCashBefore = sim.getPlayer('host').cash;
+  const caraCashBefore = sim.getPlayer('g2').cash;
+
+  // Kick Bob
+  const kickRes = sim.removePlayer('g1');
+  assert.equal(kickRes.ok, true);
+  assert.equal(sim.players.length, 2);
+  assert.equal(sim.getPlayer('g1'), null);
+
+  // Bob's tower now belongs to Alice (Host) and Alice can upgrade it
+  assert.equal(bobTower.ownerId, 'host');
+  assert.equal(bobTower.ownerColor, PLAYER_COLORS[0]);
+  assert.equal(sim.upgradeTower(bobTower.id, 'a', 'host').ok, true);
+
+  // Bob's unspent cash was split evenly between Alice and Cara
+  const totalAdded =
+    (sim.getPlayer('host').cash + sim.getUpgradeCost('dart', 'a', 0) - hostCashBefore) +
+    (sim.getPlayer('g2').cash - caraCashBefore);
+  assert.equal(totalAdded, bobCashBefore);
+
+  // Event emitted
+  const events = sim.consumeEvents();
+  assert.ok(events.some((e) => e.type === 'playerKicked' && e.name === 'Bob'));
+});
+
 test('All 8 tower definitions compute valid upgrade stats across all tiers and rounds generate cleanly past 40', () => {
   for (const typeId of TOWER_LIST) {
     for (let a = 0; a <= 3; a++) {

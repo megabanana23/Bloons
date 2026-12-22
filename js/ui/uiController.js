@@ -162,6 +162,8 @@ export class UIController {
       btnHelpClose: id('btn-help-close'),
       pauseModal: id('pause-modal'),
       pauseRoomInfo: id('pause-room-info'),
+      pausePartySection: id('pause-party-section'),
+      pausePartyList: id('pause-party-list'),
       btnPauseResumeX: id('btn-pause-resume-x'),
       btnPauseResume: id('btn-pause-resume'),
       btnPauseRestart: id('btn-pause-restart'),
@@ -486,19 +488,33 @@ export class UIController {
     this.el.lobbyRoomCode.textContent = lobbyState.roomCode || 'DIRECT';
     this.el.btnCopyLink.classList.toggle('hidden', lobbyState.transport !== 'online');
 
-    this.el.lobbyPlayerCount.textContent = String(lobbyState.players.length);
-    this.el.lobbyPlayerList.innerHTML = lobbyState.players
-      .map((p) => {
-        const tag = p.isHost ? 'Host' : p.id === lobbyState.localPlayerId ? 'You' : p.connected ? 'Ready' : 'Offline';
-        return `<li>
-          <span class="player-dot" style="background:${p.color}"></span>
-          <span>${this.escapeHtml(p.name)}</span>
-          <span class="player-tag">${tag}</span>
-        </li>`;
-      })
-      .join('');
-
     const isHost = lobbyState.role === 'host';
+    this.el.lobbyPlayerCount.textContent = String(lobbyState.players.length);
+    this.el.lobbyPlayerList.innerHTML = '';
+    for (const p of lobbyState.players) {
+      const li = document.createElement('li');
+      const tag = p.isHost ? 'Host' : p.id === lobbyState.localPlayerId ? 'You' : p.connected ? 'Ready' : 'Offline';
+      li.innerHTML = `
+        <span class="player-dot" style="background:${p.color}"></span>
+        <span>${this.escapeHtml(p.name)}</span>
+        <span class="player-tag">${tag}</span>
+      `;
+      if (isHost && !p.isHost && p.id !== lobbyState.localPlayerId) {
+        const kickBtn = document.createElement('button');
+        kickBtn.type = 'button';
+        kickBtn.className = 'btn-kick';
+        kickBtn.textContent = 'Kick';
+        kickBtn.title = `Kick ${p.name} from party`;
+        kickBtn.dataset.kickPlayerId = p.id;
+        kickBtn.addEventListener('click', () => {
+          kickBtn.blur();
+          this.h.onKickPlayer?.(p.id);
+        });
+        li.appendChild(kickBtn);
+      }
+      this.el.lobbyPlayerList.appendChild(li);
+    }
+
     this.el.lobbyMapSelect.value = lobbyState.mapId;
     this.el.lobbyDiffSelect.value = lobbyState.difficultyId;
     this.el.lobbySplitZones.checked = Boolean(lobbyState.splitZones);
@@ -569,7 +585,8 @@ export class UIController {
     // 2. Multiplayer Teammate Bar
     if (sim.players.length > 1) {
       this.el.hudCoopBar.classList.remove('hidden');
-      const coopKey = sim.players.map((p) => `${p.id}:${Math.floor(p.cash)}:${p.connected}`).join('|');
+      const isHost = mp.role === 'host';
+      const coopKey = `${isHost}|` + sim.players.map((p) => `${p.id}:${Math.floor(p.cash)}:${p.connected}`).join('|');
       if (coopKey !== this._lastCoopKey) {
         this._lastCoopKey = coopKey;
         this.el.hudCoopBar.innerHTML = '';
@@ -593,12 +610,34 @@ export class UIController {
               this.h.onSendCashTo?.(p.id, 100);
             });
             chip.appendChild(giftBtn);
+
+            if (isHost) {
+              const kickBtn = document.createElement('button');
+              kickBtn.type = 'button';
+              kickBtn.className = 'ally-kick-btn';
+              kickBtn.textContent = 'Kick';
+              kickBtn.title = `Kick ${p.name} from party`;
+              kickBtn.dataset.kickPlayerId = p.id;
+              kickBtn.addEventListener('click', () => {
+                kickBtn.blur();
+                this.h.onKickPlayer?.(p.id);
+              });
+              chip.appendChild(kickBtn);
+            }
           }
           this.el.hudCoopBar.appendChild(chip);
+        }
+        // Keep pause modal party list fresh if pause modal is currently open
+        if (!this.el.pauseModal.classList.contains('hidden')) {
+          this.renderPauseParty(sim.players, uiState.localPlayerId, isHost);
         }
       }
     } else {
       this.el.hudCoopBar.classList.add('hidden');
+      this._lastCoopKey = '';
+      if (!this.el.pauseModal.classList.contains('hidden')) {
+        this.renderPauseParty(sim.players, uiState.localPlayerId, mp.role === 'host');
+      }
     }
 
     // 3. Keyboard / Placement Floating Bar
@@ -754,7 +793,7 @@ export class UIController {
     this.el.helpModal.classList.toggle('hidden', !show);
   }
 
-  togglePauseModal(force, roomCode = '') {
+  togglePauseModal(force, roomCode = '', partyInfo = null) {
     const show = typeof force === 'boolean' ? force : this.el.pauseModal.classList.contains('hidden');
     this.el.pauseModal.classList.toggle('hidden', !show);
     if (show && roomCode) {
@@ -762,6 +801,46 @@ export class UIController {
       this.el.pauseRoomInfo.classList.remove('hidden');
     } else {
       this.el.pauseRoomInfo.classList.add('hidden');
+    }
+
+    if (show && partyInfo && partyInfo.players && partyInfo.players.length > 0 && roomCode) {
+      this.renderPauseParty(partyInfo.players, partyInfo.localPlayerId, partyInfo.isHost);
+    } else {
+      this.el.pausePartySection.classList.add('hidden');
+    }
+  }
+
+  renderPauseParty(players, localPlayerId, isHost) {
+    if (!players || players.length <= 1) {
+      this.el.pausePartySection.classList.add('hidden');
+      return;
+    }
+    this.el.pausePartySection.classList.remove('hidden');
+    this.el.pausePartyList.innerHTML = '';
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      const li = document.createElement('li');
+      const isHostPlayer = i === 0;
+      const tag = isHostPlayer ? 'Host' : p.id === localPlayerId ? 'You' : p.connected ? 'In Game' : 'Offline';
+      li.innerHTML = `
+        <span class="player-dot" style="background:${p.color}"></span>
+        <span>${this.escapeHtml(p.name)}</span>
+        <span class="player-tag">${tag}</span>
+      `;
+      if (isHost && !isHostPlayer && p.id !== localPlayerId) {
+        const kickBtn = document.createElement('button');
+        kickBtn.type = 'button';
+        kickBtn.className = 'btn-kick';
+        kickBtn.textContent = 'Kick';
+        kickBtn.title = `Kick ${p.name} from party`;
+        kickBtn.dataset.kickPlayerId = p.id;
+        kickBtn.addEventListener('click', () => {
+          kickBtn.blur();
+          this.h.onKickPlayer?.(p.id);
+        });
+        li.appendChild(kickBtn);
+      }
+      this.el.pausePartyList.appendChild(li);
     }
   }
 

@@ -310,6 +310,44 @@ export class GameSimulation {
     return { ok: true, amount: sendAmt };
   }
 
+  removePlayer(playerId, reason = 'kicked') {
+    const idx = this.players.findIndex((p) => p.id === playerId);
+    // Never remove the host (index 0) or the only remaining player
+    if (idx <= 0 || this.players.length <= 1) {
+      return { ok: false, reason: 'Cannot remove this player' };
+    }
+
+    const [removed] = this.players.splice(idx, 1);
+    const host = this.players[0];
+
+    // Reassign kicked player's towers to the host so defenses stay intact and manageable
+    for (const t of this.towers) {
+      if (t.ownerId === removed.id) {
+        t.ownerId = host.id;
+        t.ownerColor = host.color;
+      }
+    }
+
+    // Split kicked player's unspent cash fairly among remaining players
+    const leftoverCash = Math.floor(removed.cash || 0);
+    if (leftoverCash > 0 && this.players.length > 0) {
+      const share = Math.floor(leftoverCash / this.players.length);
+      let remainder = leftoverCash - share * this.players.length;
+      for (const p of this.players) {
+        p.cash += share + (remainder > 0 ? 1 : 0);
+        if (remainder > 0) remainder--;
+      }
+    }
+
+    this.emitEvent({
+      type: 'playerKicked',
+      playerId: removed.id,
+      name: removed.name,
+      reason,
+    });
+    return { ok: true, removed };
+  }
+
   startNextRound() {
     if (this.status === 'gameover') return false;
     if (this.waveActive) return false;

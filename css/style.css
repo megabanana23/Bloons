@@ -627,6 +627,25 @@ kbd {
   color: var(--ink-soft);
 }
 
+.btn-kick {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--red);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 900;
+  box-shadow: 0 2px 0 var(--red-dark);
+  flex-shrink: 0;
+}
+
+.btn-kick:hover {
+  filter: brightness(1.08);
+}
+
+.btn-kick:active {
+  transform: translateY(1px);
+}
+
 .lobby-settings {
   display: flex;
   flex-direction: column;
@@ -779,6 +798,19 @@ kbd {
   color: #1c1917;
   font-size: 0.7rem;
   font-weight: 900;
+}
+
+.ally-kick-btn {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 900;
+}
+
+.ally-kick-btn:hover {
+  filter: brightness(1.1);
 }
 
 .hud-controls {
@@ -1387,6 +1419,11 @@ kbd {
   font-size: 0.84rem;
   font-weight: 800;
   margin-bottom: 8px;
+}
+
+.pause-party-section {
+  text-align: left;
+  margin-bottom: 10px;
 }
 
 .end-badge {
