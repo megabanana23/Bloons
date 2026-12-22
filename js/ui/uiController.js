@@ -98,13 +98,16 @@ export class UIController {
       lobbyPlayerList: id('lobby-player-list'),
       lobbyMapSelect: id('lobby-map-select'),
       lobbyDiffSelect: id('lobby-diff-select'),
+      lobbyCashMode: id('lobby-cash-mode'),
       lobbySplitZones: id('lobby-split-zones'),
       lobbyWaitMsg: id('lobby-wait-msg'),
       btnStartCoop: id('btn-start-coop'),
 
       // In-game HUD
       hudLives: id('hud-lives'),
+      hudCashPill: id('hud-cash-pill'),
       hudCash: id('hud-cash'),
+      hudCashTag: id('hud-cash-tag'),
       hudRound: id('hud-round'),
       hudWaveBar: id('hud-wave-bar'),
       hudCoopBar: id('hud-coop-bar'),
@@ -379,6 +382,9 @@ export class UIController {
     this.el.lobbyDiffSelect.addEventListener('change', () => {
       this.h.onLobbySettingChange?.({ difficultyId: this.el.lobbyDiffSelect.value });
     });
+    this.el.lobbyCashMode.addEventListener('change', () => {
+      this.h.onLobbySettingChange?.({ sharedCash: this.el.lobbyCashMode.value === 'shared' });
+    });
     this.el.lobbySplitZones.addEventListener('change', () => {
       this.h.onLobbySettingChange?.({ splitZones: this.el.lobbySplitZones.checked });
     });
@@ -517,10 +523,12 @@ export class UIController {
 
     this.el.lobbyMapSelect.value = lobbyState.mapId;
     this.el.lobbyDiffSelect.value = lobbyState.difficultyId;
+    this.el.lobbyCashMode.value = lobbyState.sharedCash ? 'shared' : 'split';
     this.el.lobbySplitZones.checked = Boolean(lobbyState.splitZones);
 
     this.el.lobbyMapSelect.disabled = !isHost;
     this.el.lobbyDiffSelect.disabled = !isHost;
+    this.el.lobbyCashMode.disabled = !isHost;
     this.el.lobbySplitZones.disabled = !isHost;
 
     this.el.btnStartCoop.classList.toggle('hidden', !isHost);
@@ -550,16 +558,20 @@ export class UIController {
   }
 
   updateGameUI(sim, uiState, mp) {
-    const localPlayer = sim.getPlayer(uiState.localPlayerId) || sim.players[0];
-    const cash = Math.floor(localPlayer ? localPlayer.cash : 0);
+    const cash = Math.floor(sim.getPlayerCash(uiState.localPlayerId));
+    const isSharedPool = Boolean(sim.sharedCash && sim.players.length > 1);
     const waveProg = sim.isClientReplica ? (sim._clientWaveProgress || 0) : sim.getWaveProgress();
 
     // 1. Top HUD Bar
-    const hudKey = `${sim.lives}|${cash}|${sim.round}|${sim.winRound}|${sim.waveActive}|${sim.speed}|${sim.autoStart}|${uiState.muted}|${mp.isMultiplayer()}`;
+    const hudKey = `${sim.lives}|${cash}|${isSharedPool}|${sim.round}|${sim.winRound}|${sim.waveActive}|${sim.speed}|${sim.autoStart}|${uiState.muted}|${mp.isMultiplayer()}`;
     if (hudKey !== this._lastHudKey) {
       this._lastHudKey = hudKey;
       this.el.hudLives.textContent = String(sim.lives);
       this.el.hudCash.textContent = String(cash);
+      this.el.hudCashTag?.classList.toggle('hidden', !isSharedPool);
+      if (this.el.hudCashPill) {
+        this.el.hudCashPill.title = isSharedPool ? 'Shared Team Cash Pool' : 'Your Cash';
+      }
       this.el.hudRound.textContent = sim.freeplay
         ? `R ${sim.round} ∞`
         : `R ${sim.round}/${sim.winRound}`;
@@ -586,7 +598,11 @@ export class UIController {
     if (sim.players.length > 1) {
       this.el.hudCoopBar.classList.remove('hidden');
       const isHost = mp.role === 'host';
-      const coopKey = `${isHost}|` + sim.players.map((p) => `${p.id}:${Math.floor(p.cash)}:${p.connected}`).join('|');
+      const coopKey =
+        `${isHost}|${sim.sharedCash}|` +
+        sim.players
+          .map((p) => `${p.id}:${sim.sharedCash ? p.pops : Math.floor(p.cash)}:${p.connected}`)
+          .join('|');
       if (coopKey !== this._lastCoopKey) {
         this._lastCoopKey = coopKey;
         this.el.hudCoopBar.innerHTML = '';
@@ -594,22 +610,27 @@ export class UIController {
           const chip = document.createElement('div');
           const isMe = p.id === uiState.localPlayerId;
           chip.className = `ally-chip ${isMe ? 'me' : ''}`;
+          const statText = sim.sharedCash
+            ? `${p.pops.toLocaleString()} pops`
+            : `$${Math.floor(p.cash)}`;
           chip.innerHTML = `
             <span class="player-dot" style="background:${p.color}"></span>
             <span>${this.escapeHtml(p.name)}</span>
-            <span>$${Math.floor(p.cash)}</span>
+            <span>${statText}</span>
           `;
           if (!isMe) {
-            const giftBtn = document.createElement('button');
-            giftBtn.type = 'button';
-            giftBtn.className = 'ally-send-btn';
-            giftBtn.textContent = '+$100';
-            giftBtn.title = `Send $100 to ${p.name} (Hotkey G)`;
-            giftBtn.addEventListener('click', () => {
-              giftBtn.blur();
-              this.h.onSendCashTo?.(p.id, 100);
-            });
-            chip.appendChild(giftBtn);
+            if (!sim.sharedCash) {
+              const giftBtn = document.createElement('button');
+              giftBtn.type = 'button';
+              giftBtn.className = 'ally-send-btn';
+              giftBtn.textContent = '+$100';
+              giftBtn.title = `Send $100 to ${p.name} (Hotkey G)`;
+              giftBtn.addEventListener('click', () => {
+                giftBtn.blur();
+                this.h.onSendCashTo?.(p.id, 100);
+              });
+              chip.appendChild(giftBtn);
+            }
 
             if (isHost) {
               const kickBtn = document.createElement('button');

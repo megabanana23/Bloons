@@ -183,6 +183,13 @@
                     <option value="hard">Hard (40 Rds)</option>
                   </select>
                 </label>
+                <label class="setting-field">
+                  <span>Cash System</span>
+                  <select id="lobby-cash-mode" class="select-input">
+                    <option value="split" selected>Split Cash (Individual + $100 Gifting)</option>
+                    <option value="shared">Shared Pool (One Team Bank)</option>
+                  </select>
+                </label>
                 <label class="setting-field checkbox-field">
                   <input id="lobby-split-zones" type="checkbox" />
                   <span>Split Map Zones (each player defends their territory)</span>
@@ -209,9 +216,10 @@
           <span class="stat-icon">❤</span>
           <span id="hud-lives">100</span>
         </div>
-        <div class="stat-pill stat-cash" title="Your Cash">
+        <div id="hud-cash-pill" class="stat-pill stat-cash" title="Your Cash">
           <span class="stat-icon">$</span>
           <span id="hud-cash">650</span>
+          <span id="hud-cash-tag" class="shared-cash-tag hidden">TEAM</span>
         </div>
         <div class="stat-pill stat-round" title="Current Round">
           <span id="hud-round">R 0/40</span>

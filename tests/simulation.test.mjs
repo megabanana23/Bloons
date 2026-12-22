@@ -222,6 +222,63 @@ test('Kicking a player removes them, transfers towers to host, and redistributes
   assert.ok(events.some((e) => e.type === 'playerKicked' && e.name === 'Bob'));
 });
 
+test('Shared Cash Pool mode shares one team bank across all players without duplication exploits', () => {
+  const hostSim = new GameSimulation({
+    mapId: 'meadow',
+    difficultyId: 'medium',
+    sharedCash: true,
+    players: [
+      { id: 'host', name: 'Alice', color: PLAYER_COLORS[0] },
+      { id: 'guest', name: 'Bob', color: PLAYER_COLORS[1] },
+    ],
+  });
+
+  const startPool = hostSim.teamCash;
+  assert.equal(startPool, 815); // 650 * 1.25 rounded to $5
+  assert.equal(hostSim.getPlayerCash('host'), startPool);
+  assert.equal(hostSim.getPlayerCash('guest'), startPool);
+
+  // Alice places Dart Monkey ($200) -> BOTH see teamCash drop by $200
+  assert.equal(hostSim.placeTower('dart', 180, 180, 'host').ok, true);
+  assert.equal(hostSim.teamCash, startPool - 200);
+  assert.equal(hostSim.getPlayerCash('guest'), startPool - 200);
+
+  // Bob places Tack Shooter ($280) -> BOTH see teamCash drop by $280
+  const tackRes = hostSim.placeTower('tack', 300, 180, 'guest');
+  assert.equal(tackRes.ok, true);
+  assert.equal(hostSim.teamCash, startPool - 480);
+  assert.equal(hostSim.getPlayerCash('host'), startPool - 480);
+
+  // Cash gifting is disabled in Shared Pool
+  assert.equal(hostSim.sendCash('host', 'guest', 100).ok, false);
+
+  // Popping bloons adds $1 per pop directly to team pool while tracking individual pops
+  const b = hostSim.spawnBloon('green', 0, 100);
+  hostSim.damageBloon(b, 3, 'normal', tackRes.tower);
+  assert.equal(hostSim.getPlayer('guest').pops, 3);
+  assert.equal(hostSim.getPlayer('host').pops, 0);
+  assert.equal(hostSim.teamCash, startPool - 480 + 3);
+
+  // Kicking Bob must NOT duplicate team cash!
+  const beforeKickPool = hostSim.teamCash;
+  assert.equal(hostSim.removePlayer('guest').ok, true);
+  assert.equal(hostSim.teamCash, beforeKickPool);
+  assert.equal(hostSim.getPlayerCash('host'), beforeKickPool);
+
+  // Snapshot sync preserves sharedCash & teamCash
+  const snap = hostSim.serializeSnapshot();
+  const clientSim = new GameSimulation({
+    mapId: 'meadow',
+    difficultyId: 'medium',
+    sharedCash: false,
+    isClientReplica: true,
+    players: hostSim.players,
+  });
+  clientSim.applySnapshot(snap);
+  assert.equal(clientSim.sharedCash, true);
+  assert.equal(clientSim.teamCash, beforeKickPool);
+});
+
 test('All 8 tower definitions compute valid upgrade stats across all tiers and rounds generate cleanly past 40', () => {
   for (const typeId of TOWER_LIST) {
     for (let a = 0; a <= 3; a++) {

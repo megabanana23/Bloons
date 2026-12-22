@@ -32,6 +32,7 @@ export class GameSimulation {
     this.mapId = options.mapId || 'meadow';
     this.difficultyId = options.difficultyId || 'medium';
     this.splitZones = Boolean(options.splitZones);
+    this.sharedCash = Boolean(options.sharedCash);
     this.isClientReplica = Boolean(options.isClientReplica);
 
     this.map = MAPS[this.mapId] || MAPS.meadow;
@@ -48,7 +49,10 @@ export class GameSimulation {
       ? options.players
       : [{ id: 'p1', name: 'Player 1', color: PLAYER_COLORS[0] }];
 
-    const startCash = this.getCoopStartCash(initialPlayers.length);
+    const startCash = this.sharedCash
+      ? this.getSharedStartCash(initialPlayers.length)
+      : this.getCoopStartCash(initialPlayers.length);
+    this.teamCash = startCash;
     this.players = initialPlayers.map((p, idx) => ({
       id: p.id,
       name: p.name || `Player ${idx + 1}`,
@@ -97,6 +101,32 @@ export class GameSimulation {
     if (playerCount <= 1) return base;
     // Slight per-player balancing for co-op while ensuring everyone can buy towers right away
     return Math.round(base * (0.65 + 0.35 / playerCount));
+  }
+
+  getSharedStartCash(playerCount) {
+    const base = this.difficulty.startCash;
+    if (playerCount <= 1) return base;
+    return Math.round((base * (1 + 0.25 * (playerCount - 1))) / 5) * 5;
+  }
+
+  getPlayerCash(playerId) {
+    const player = this.getPlayer(playerId);
+    if (!player) return 0;
+    return this.sharedCash ? this.teamCash : player.cash;
+  }
+
+  addPlayerCash(playerId, delta) {
+    if (this.sharedCash) {
+      this.teamCash = Math.max(0, this.teamCash + delta);
+      for (const p of this.players) {
+        p.cash = this.teamCash;
+      }
+      return;
+    }
+    const player = this.getPlayer(playerId);
+    if (player) {
+      player.cash = Math.max(0, player.cash + delta);
+    }
   }
 
   getPlayer(playerId) {
@@ -185,7 +215,7 @@ export class GameSimulation {
     // Cash check
     const player = this.getPlayer(playerId);
     const cost = this.getTowerCost(typeId);
-    if (!player || player.cash < cost) {
+    if (!player || this.getPlayerCash(playerId) < cost) {
       return { ok: false, reason: `Need $${cost}` };
     }
 
@@ -200,7 +230,7 @@ export class GameSimulation {
     if (!check.ok) return check;
 
     const player = this.getPlayer(playerId);
-    player.cash -= check.cost;
+    this.addPlayerCash(playerId, -check.cost);
     const stats = computeTowerStats(typeId, 0, 0);
 
     const tower = {
@@ -248,9 +278,9 @@ export class GameSimulation {
 
     const cost = this.getUpgradeCost(tower.type, pathKey, curTier);
     const payer = this.getPlayer(requesterId);
-    if (!payer || payer.cash < cost) return { ok: false, reason: `Need $${cost}` };
+    if (!payer || this.getPlayerCash(requesterId) < cost) return { ok: false, reason: `Need $${cost}` };
 
-    payer.cash -= cost;
+    this.addPlayerCash(requesterId, -cost);
     tower.totalSpent += cost;
     if (pathKey === 'a') tower.tierA += 1;
     else tower.tierB += 1;
@@ -269,8 +299,7 @@ export class GameSimulation {
     if (!canControl) return { ok: false, reason: 'Owned by another player' };
 
     const refund = Math.round(tower.totalSpent * 0.75);
-    const recipient = this.getPlayer(requesterId);
-    if (recipient) recipient.cash += refund;
+    this.addPlayerCash(requesterId, refund);
 
     this.towers.splice(idx, 1);
     this.emitEvent({ type: 'sell', x: tower.x, y: tower.y, amount: refund, playerId: requesterId });
@@ -290,6 +319,7 @@ export class GameSimulation {
   }
 
   sendCash(fromId, toId, amount = 100) {
+    if (this.sharedCash) return { ok: false, reason: 'Cash is shared in the team pool' };
     if (fromId === toId) return { ok: false, reason: 'Cannot send to self' };
     const from = this.getPlayer(fromId);
     const to = this.getPlayer(toId);
@@ -328,14 +358,16 @@ export class GameSimulation {
       }
     }
 
-    // Split kicked player's unspent cash fairly among remaining players
-    const leftoverCash = Math.floor(removed.cash || 0);
-    if (leftoverCash > 0 && this.players.length > 0) {
-      const share = Math.floor(leftoverCash / this.players.length);
-      let remainder = leftoverCash - share * this.players.length;
-      for (const p of this.players) {
-        p.cash += share + (remainder > 0 ? 1 : 0);
-        if (remainder > 0) remainder--;
+    // Split kicked player's unspent cash fairly among remaining players (Split Cash mode only)
+    if (!this.sharedCash) {
+      const leftoverCash = Math.floor(removed.cash || 0);
+      if (leftoverCash > 0 && this.players.length > 0) {
+        const share = Math.floor(leftoverCash / this.players.length);
+        let remainder = leftoverCash - share * this.players.length;
+        for (const p of this.players) {
+          p.cash += share + (remainder > 0 ? 1 : 0);
+          if (remainder > 0) remainder--;
+        }
       }
     }
 
@@ -737,8 +769,7 @@ export class GameSimulation {
     const pk = this.pickups[index];
     if (!pk) return;
     this.pickups.splice(index, 1);
-    const owner = this.getPlayer(pk.ownerId);
-    if (owner) owner.cash += pk.value;
+    this.addPlayerCash(pk.ownerId, pk.value);
     const tower = this.towers.find((t) => t.id === pk.towerId);
     if (tower) tower.cashEarned += pk.value;
     this.emitEvent({
@@ -769,12 +800,19 @@ export class GameSimulation {
     }
 
     const baseBonus = getRoundBonusCash(this.round);
-    const perPlayerBonus = this.players.length <= 1
-      ? baseBonus
-      : Math.max(55, Math.round(baseBonus * (0.72 + 0.28 / this.players.length)));
-
-    for (const p of this.players) {
-      p.cash += perPlayerBonus;
+    let displayBonus;
+    if (this.sharedCash) {
+      displayBonus = this.players.length <= 1
+        ? baseBonus
+        : Math.round(baseBonus * (1 + 0.15 * (this.players.length - 1)));
+      this.addPlayerCash(this.players[0]?.id, displayBonus);
+    } else {
+      displayBonus = this.players.length <= 1
+        ? baseBonus
+        : Math.max(55, Math.round(baseBonus * (0.72 + 0.28 / this.players.length)));
+      for (const p of this.players) {
+        p.cash += displayBonus;
+      }
     }
 
     // Farm end-of-round dividends (Marketplace / Monkey Bank)
@@ -782,7 +820,7 @@ export class GameSimulation {
       if (t.stats.attackMode === 'farm' && t.stats.roundEndBonus > 0) {
         const owner = this.getPlayer(t.ownerId);
         if (owner) {
-          owner.cash += t.stats.roundEndBonus;
+          this.addPlayerCash(owner.id, t.stats.roundEndBonus);
           t.cashEarned += t.stats.roundEndBonus;
           this.emitEvent({
             type: 'floatingText',
@@ -792,7 +830,7 @@ export class GameSimulation {
             color: '#95f56e',
           });
         }
-        if (t.stats.allyShare > 0 && this.players.length > 1) {
+        if (!this.sharedCash && t.stats.allyShare > 0 && this.players.length > 1) {
           const share = Math.round(t.stats.roundEndBonus * t.stats.allyShare);
           for (const ally of this.players) {
             if (ally.id !== t.ownerId) ally.cash += share;
@@ -801,7 +839,7 @@ export class GameSimulation {
       }
     }
 
-    this.emitEvent({ type: 'roundClear', round: this.round, bonus: perPlayerBonus });
+    this.emitEvent({ type: 'roundClear', round: this.round, bonus: displayBonus });
 
     if (this.round >= this.winRound && !this.freeplay) {
       this.status = 'victory';
@@ -1293,7 +1331,7 @@ export class GameSimulation {
       owner.pops += popCount;
       // Classic BTD economy: $1 per pop (scaled slightly in late freeplay)
       const cashGain = this.round > 50 ? Math.max(1, Math.round(popCount * 0.5)) : popCount;
-      owner.cash += cashGain;
+      this.addPlayerCash(owner.id, cashGain);
     }
   }
 
@@ -1316,6 +1354,8 @@ export class GameSimulation {
       mapId: this.mapId,
       difficultyId: this.difficultyId,
       splitZones: this.splitZones,
+      sharedCash: this.sharedCash,
+      teamCash: Math.floor(this.teamCash),
       lives: this.lives,
       maxLives: this.maxLives,
       round: this.round,
@@ -1410,6 +1450,10 @@ export class GameSimulation {
 
     this.tick = snap.tick;
     this.splitZones = Boolean(snap.splitZones);
+    this.sharedCash = Boolean(snap.sharedCash);
+    this.teamCash = typeof snap.teamCash === 'number'
+      ? snap.teamCash
+      : (snap.players?.[0]?.cash ?? 0);
     this.lives = snap.lives;
     this.maxLives = snap.maxLives;
     this.round = snap.round;

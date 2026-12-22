@@ -730,6 +730,17 @@ kbd {
 .stat-lives .stat-icon { color: #ff5964; }
 .stat-cash .stat-icon { color: #ffd43b; }
 
+.shared-cash-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 202, 40, 0.22);
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  font-size: 0.64rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+
 .stat-round {
   flex-direction: column;
   align-items: flex-start;

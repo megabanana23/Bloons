@@ -113,6 +113,7 @@ export class MultiplayerManager {
       mapId: 'meadow',
       difficultyId: 'medium',
       splitZones: false,
+      sharedCash: false,
     };
 
     this.players = []; // [{ id, name, color, isHost, connected }]
@@ -742,6 +743,7 @@ export class MultiplayerManager {
         mapId: msg.mapId || 'meadow',
         difficultyId: msg.difficultyId || 'medium',
         splitZones: Boolean(msg.splitZones),
+        sharedCash: Boolean(msg.sharedCash),
       };
       this.players = msg.players || [];
       this.cb.onLobbyUpdate?.(this.getLobbyState());
@@ -750,6 +752,7 @@ export class MultiplayerManager {
         mapId: msg.mapId || 'meadow',
         difficultyId: msg.difficultyId || 'medium',
         splitZones: Boolean(msg.splitZones),
+        sharedCash: Boolean(msg.sharedCash),
       };
       this.players = msg.players || this.players;
       this.cb.onGameStarted?.(msg);

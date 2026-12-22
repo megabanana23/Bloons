@@ -38,17 +38,23 @@ class BloonsApp {
           // Add late-joining player dynamically into live simulation
           if (!this.sim.getPlayer(playerId)) {
             const pInfo = this.mp.players.find((p) => p.id === playerId);
+            const lateCash = this.sim.sharedCash
+              ? this.sim.teamCash
+              : this.sim.getCoopStartCash(this.sim.players.length + 1);
             this.sim.players.push({
               id: playerId,
               name: name || 'Teammate',
               color: pInfo?.color || PLAYER_COLORS[this.sim.players.length % PLAYER_COLORS.length],
-              cash: this.sim.getCoopStartCash(this.sim.players.length + 1),
+              cash: lateCash,
               pops: 0,
               connected: true,
               cursorX: WORLD_WIDTH / 2,
               cursorY: WORLD_HEIGHT / 2,
               placingType: null,
             });
+            if (this.sim.sharedCash && this.sim.round <= 5) {
+              this.sim.addPlayerCash(this.localPlayerId, 150);
+            }
           } else {
             this.sim.getPlayer(playerId).connected = true;
           }
@@ -350,6 +356,7 @@ class BloonsApp {
       mapId: s.mapId,
       difficultyId: s.difficultyId,
       splitZones: s.splitZones,
+      sharedCash: s.sharedCash,
       players: this.mp.players.map((p) => ({
         id: p.id,
         name: p.name,
@@ -359,7 +366,8 @@ class BloonsApp {
     });
     this.enterGameScreen();
     this.mp.broadcastStartGame(this.sim.serializeSnapshot());
-    this.ui.showToast(`Co-op Match Started (${this.sim.players.length} players)!`);
+    const cashLabel = s.sharedCash ? 'Shared Pool' : 'Split Cash';
+    this.ui.showToast(`Co-op Match Started (${this.sim.players.length}P • ${cashLabel})!`);
   }
 
   startClientMatch(msg) {
@@ -368,6 +376,7 @@ class BloonsApp {
       mapId: msg.mapId || 'meadow',
       difficultyId: msg.difficultyId || 'medium',
       splitZones: Boolean(msg.splitZones),
+      sharedCash: Boolean(msg.sharedCash),
       isClientReplica: true,
       players: msg.players,
     });
@@ -503,6 +512,10 @@ class BloonsApp {
 
   quickSendCashToNextAlly() {
     if (!this.sim || this.sim.players.length <= 1) return;
+    if (this.sim.sharedCash) {
+      this.ui.showToast('Cash is already shared in the Team Pool!');
+      return;
+    }
     const allies = this.sim.players.filter((p) => p.id !== this.localPlayerId && p.connected);
     if (allies.length === 0) return;
     // Send to the ally with the lowest cash!
