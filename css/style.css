@@ -1737,3 +1737,20 @@ kbd {
     font-size: 0.68rem;
   }
 }
+
+.arcade-link {
+  display: block;
+  width: fit-content;
+  margin: 0 auto 8px;
+  padding: 9px 16px;
+  color: #fff;
+  background: #173557;
+  border-radius: 12px;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.arcade-link:is(:hover, :focus-visible) {
+  color: var(--gold);
+  text-decoration: underline;
+}

@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e3a5f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Bloons Web TD — Co-op Tower Defense</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css?v=1.4" />
+</head>
+<body>
+  <!-- ==================== MENU / LOBBY SCREEN ==================== -->
+  <section id="menu-screen" class="screen screen-active" aria-label="Main Menu">
+    <div class="sky-backdrop" aria-hidden="true">
+      <div class="floating-bloon bloon-red"></div>
+      <div class="floating-bloon bloon-blue"></div>
+      <div class="floating-bloon bloon-yellow"></div>
+      <div class="floating-bloon bloon-green"></div>
+      <div class="floating-bloon bloon-pink"></div>
+    </div>
+
+    <div class="menu-container">
+      <header class="menu-header">
+        <a class="arcade-link" href="./index.html">← All games</a>
+        <div class="brand-badge">BROWSER EDITION • SOLO &amp; 4P CO-OP • v1.4</div>
+        <h1 class="game-title">BLOONS WEB TD</h1>
+        <p class="game-subtitle">Pop every wave solo or team up with friends — Touch, Mouse &amp; Full Mobile Keyboard Ready</p>
+      </header>
+
+      <div class="menu-tabs" role="tablist">
+        <button id="tab-solo" class="menu-tab active" role="tab" aria-selected="true" data-tab="solo">
+          Solo Play
+        </button>
+        <button id="tab-coop" class="menu-tab" role="tab" aria-selected="false" data-tab="coop">
+          Co-op Multiplayer
+        </button>
+      </div>
+
+      <!-- SOLO PANEL -->
+      <div id="panel-solo" class="menu-card">
+        <div class="section-label">Choose Map</div>
+        <div id="solo-map-grid" class="map-grid"></div>
+
+        <div class="setup-row">
+          <div class="setup-group">
+            <div class="section-label">Difficulty</div>
+            <div id="solo-diff-group" class="pill-group">
+              <button class="pill-btn" data-diff="easy">Easy <small>30 Rds</small></button>
+              <button class="pill-btn active" data-diff="medium">Medium <small>40 Rds</small></button>
+              <button class="pill-btn" data-diff="hard">Hard <small>40 Rds</small></button>
+            </div>
+          </div>
+          <button id="btn-start-solo" class="btn-primary btn-play-big">
+            PLAY SOLO ▶
+          </button>
+        </div>
+
+        <div class="quick-tips-strip">
+          <span><strong>Keyboard:</strong> WASD/Arrows move cursor • <kbd>1</kbd>–<kbd>8</kbd> towers • <kbd>Enter</kbd> place • <kbd>Q</kbd>/<kbd>E</kbd> upgrade • <kbd>Space</kbd> next wave</span>
+        </div>
+      </div>
+
+      <!-- CO-OP MULTIPLAYER PANEL -->
+      <div id="panel-coop" class="menu-card hidden">
+        <!-- Pre-lobby Connection View -->
+        <div id="coop-connect-view">
+          <div class="name-row">
+            <label for="mp-player-name" class="section-label">Your Name</label>
+            <input id="mp-player-name" class="text-input" type="text" maxlength="16" placeholder="DartHero" value="Player 1" autocomplete="nickname" />
+          </div>
+
+          <div class="transport-tabs" role="tablist">
+            <button class="transport-tab active" data-transport="online">Online Room Code</button>
+            <button class="transport-tab" data-transport="local">Local Multi-Tab</button>
+            <button class="transport-tab" data-transport="direct">Direct P2P Code</button>
+          </div>
+
+          <!-- 1. Online PeerJS Room -->
+          <div id="transport-online" class="transport-pane">
+            <p class="transport-desc">
+              Create a 6-character room code or shareable link and play live with 2–4 friends across any browser (no server needed on GitHub Pages!).
+            </p>
+            <div class="coop-actions-grid">
+              <div class="coop-box">
+                <h3>Host a Game</h3>
+                <p>Get a room code &amp; invite link to send to friends.</p>
+                <button id="btn-host-online" class="btn-primary">Create Online Room</button>
+              </div>
+              <div class="coop-box">
+                <h3>Join a Game</h3>
+                <div class="inline-form">
+                  <input id="input-online-code" class="text-input code-input" type="text" maxlength="8" placeholder="ROOM CODE" autocomplete="off" />
+                  <button id="btn-join-online" class="btn-secondary">Join</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Local Multi-Tab BroadcastChannel -->
+          <div id="transport-local" class="transport-pane hidden">
+            <p class="transport-desc">
+              Instant zero-network multiplayer between two tabs on the same browser! Great for testing co-op or local screen sharing.
+            </p>
+            <div class="coop-actions-grid">
+              <div class="coop-box">
+                <h3>Host Local Room</h3>
+                <p>Opens a live room visible to other tabs of this site.</p>
+                <button id="btn-host-local" class="btn-primary">Create Local Room</button>
+              </div>
+              <div class="coop-box">
+                <h3>Join Local Room</h3>
+                <div class="inline-form">
+                  <input id="input-local-code" class="text-input code-input" type="text" maxlength="8" placeholder="CODE" autocomplete="off" />
+                  <button id="btn-join-local" class="btn-secondary">Join</button>
+                </div>
+                <button id="btn-join-last-local" class="btn-link hidden">Quick-join detected room</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Direct Serverless WebRTC Offer/Answer -->
+          <div id="transport-direct" class="transport-pane hidden">
+            <p class="transport-desc">
+              100% serverless WebRTC fallback (works on strict school/office Wi-Fi if online signaling is blocked). Copy &amp; paste codes via chat!
+            </p>
+            <div class="coop-actions-grid">
+              <div class="coop-box">
+                <h3>Host: Step 1 &amp; 3</h3>
+                <button id="btn-direct-offer" class="btn-primary btn-sm">1. Generate Invite Code</button>
+                <textarea id="direct-host-offer" class="code-area" rows="2" readonly placeholder="Click generate, then send this code to your friend..."></textarea>
+                <div class="inline-form">
+                  <input id="direct-host-answer" class="text-input" type="text" placeholder="3. Paste friend's response code..." />
+                  <button id="btn-direct-accept" class="btn-secondary btn-sm">Connect</button>
+                </div>
+              </div>
+              <div class="coop-box">
+                <h3>Guest: Step 2</h3>
+                <input id="direct-guest-offer" class="text-input" type="text" placeholder="2. Paste host's invite code..." />
+                <button id="btn-direct-join" class="btn-secondary btn-sm">Generate Response Code</button>
+                <textarea id="direct-guest-answer" class="code-area" rows="2" readonly placeholder="Send this response code back to the host..."></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div id="coop-connect-status" class="status-banner hidden" role="status"></div>
+        </div>
+
+        <!-- Active Lobby Waiting Room -->
+        <div id="coop-lobby-view" class="hidden">
+          <div class="lobby-top-bar">
+            <div>
+              <div class="section-label">Co-op Room (<span id="lobby-transport-label">Online</span>)</div>
+              <div class="room-code-display">
+                <span id="lobby-room-code">------</span>
+                <button id="btn-copy-code" class="btn-chip">Copy Code</button>
+                <button id="btn-copy-link" class="btn-chip">Copy Invite Link</button>
+              </div>
+            </div>
+            <button id="btn-leave-lobby" class="btn-danger btn-sm">Leave Room</button>
+          </div>
+
+          <div class="lobby-grid">
+            <div class="lobby-col">
+              <div class="section-label">Players (<span id="lobby-player-count">1</span>/4)</div>
+              <ul id="lobby-player-list" class="player-roster"></ul>
+            </div>
+
+            <div class="lobby-col">
+              <div class="section-label">Match Settings</div>
+              <div class="lobby-settings">
+                <label class="setting-field">
+                  <span>Map</span>
+                  <select id="lobby-map-select" class="select-input"></select>
+                </label>
+                <label class="setting-field">
+                  <span>Difficulty</span>
+                  <select id="lobby-diff-select" class="select-input">
+                    <option value="easy">Easy (30 Rds)</option>
+                    <option value="medium" selected>Medium (40 Rds)</option>
+                    <option value="hard">Hard (40 Rds)</option>
+                  </select>
+                </label>
+                <div class="setting-field">
+                  <span>Cash System</span>
+                  <div id="lobby-cash-mode" class="cash-mode-toggle" role="group" aria-label="Cash System">
+                    <button type="button" class="cash-mode-btn active" data-cash-mode="split">Split Cash</button>
+                    <button type="button" class="cash-mode-btn" data-cash-mode="shared">Shared Pool</button>
+                  </div>
+                  <small id="lobby-cash-desc" class="setting-subnote">Individual wallets + $100 gifting</small>
+                </div>
+                <label class="setting-field checkbox-field">
+                  <input id="lobby-split-zones" type="checkbox" />
+                  <span>Split Map Zones (each player defends their territory)</span>
+                </label>
+                <div id="lobby-scaling-info" class="scaling-banner">
+                  Solo (1P): Standard bloon count, speed &amp; boss HP
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lobby-footer">
+            <span id="lobby-wait-msg" class="muted-note">Waiting for host to start the match...</span>
+            <button id="btn-start-coop" class="btn-primary btn-play-big hidden">START CO-OP MATCH ▶</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ACTIVE GAMEPLAY SCREEN ==================== -->
+  <section id="game-screen" class="screen" aria-label="Bloons Tower Defense Game">
+    <!-- Top HUD Bar -->
+    <header class="hud-bar">
+      <div class="hud-stats">
+        <div class="stat-pill stat-lives" title="Team Lives">
+          <span class="stat-icon">❤</span>
+          <span id="hud-lives">100</span>
+        </div>
+        <div id="hud-cash-pill" class="stat-pill stat-cash" title="Your Cash">
+          <span class="stat-icon">$</span>
+          <span id="hud-cash">650</span>
+          <span id="hud-cash-tag" class="shared-cash-tag hidden">TEAM</span>
+        </div>
+        <div id="hud-round-pill" class="stat-pill stat-round" title="Current Round">
+          <div class="round-top-line">
+            <span id="hud-round">R 0/40</span>
+            <span id="hud-scale-tag" class="scale-tag hidden">2P</span>
+          </div>
+          <div class="wave-progress-track">
+            <div id="hud-wave-bar" class="wave-progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multiplayer Teammate Bar (hidden in Solo) -->
+      <div id="hud-coop-bar" class="hud-coop-bar hidden" aria-label="Teammates"></div>
+
+      <div class="hud-controls">
+        <button id="btn-start-wave" class="hud-btn hud-btn-play" title="Start Next Round (Space / N)">
+          <span id="btn-wave-label">▶ Play</span>
+        </button>
+        <button id="btn-speed" class="hud-btn" title="Toggle Game Speed (F)">1x</button>
+        <button id="btn-autostart" class="hud-btn" title="Toggle Auto-Start Waves">Auto</button>
+        <button id="btn-mute" class="hud-btn icon-only" title="Mute / Unmute Sound (M)" aria-label="Toggle Sound">
+          <svg class="hud-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path id="mute-wave-on" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"></path><path id="mute-wave-off" class="hidden" d="M22 9l-6 6M16 9l6 6"></path></svg>
+        </button>
+        <button id="btn-chat-toggle" class="hud-btn icon-only hidden" title="Co-op Chat & Emotes (C)" aria-label="Toggle Chat">
+          <svg class="hud-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+        </button>
+        <button id="btn-help" class="hud-btn icon-only" title="Keyboard & Touch Controls (?)" aria-label="Controls Help">
+          <svg class="hud-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"></path></svg>
+        </button>
+        <button id="btn-menu-pause" class="hud-btn icon-only" title="Pause / Menu (P)" aria-label="Pause Menu">
+          <svg class="hud-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace: Responsive Canvas + Adaptive Sidebar/Bottom Dock -->
+    <main class="game-layout">
+      <div id="canvas-stage" class="canvas-stage">
+        <canvas id="game-canvas" tabindex="0" aria-label="Bloons Tower Defense Playfield"></canvas>
+
+        <!-- Compact Keyboard Action Bar (shows when placing or in keyboard mode on compact screens) -->
+        <div id="kbd-action-bar" class="kbd-action-bar hidden">
+          <span id="kbd-status-text">Move: WASD/Arrows • Place: Enter</span>
+          <div class="kbd-quick-btns">
+            <button id="btn-quick-confirm" class="btn-chip btn-chip-green">Place [Enter]</button>
+            <button id="btn-quick-cancel" class="btn-chip btn-chip-red">Cancel [Esc]</button>
+          </div>
+        </div>
+
+        <!-- Live Toast Notification Stack -->
+        <div id="toast-container" class="toast-container" aria-live="polite"></div>
+      </div>
+
+      <!-- Adaptive Side Panel (Desktop Right Rail / Mobile Bottom Dock) -->
+      <aside id="side-panel" class="side-panel" aria-label="Towers and Upgrades">
+        <!-- Tower Shop View -->
+        <div id="shop-view" class="panel-view">
+          <div class="panel-header">
+            <span class="panel-title">Monkeys &amp; Towers</span>
+            <span class="panel-hint">Keys <kbd>1</kbd>–<kbd>8</kbd></span>
+          </div>
+          <div id="tower-shop-grid" class="tower-shop-grid"></div>
+          <div id="round-hint-box" class="round-hint-box">
+            Place a Dart Monkey near a corner to cover two stretches of track!
+          </div>
+        </div>
+
+        <!-- Tower Inspector View -->
+        <div id="inspector-view" class="panel-view hidden">
+          <div class="inspector-header">
+            <div>
+              <div id="insp-name" class="insp-name">Dart Monkey</div>
+              <div class="insp-meta">
+                <span id="insp-owner" class="insp-owner-tag"></span>
+                <span id="insp-pops">0 pops</span>
+              </div>
+            </div>
+            <button id="btn-insp-close" class="btn-chip" title="Close Inspector (Esc)">✕</button>
+          </div>
+
+          <div class="insp-target-row">
+            <button id="btn-insp-target" class="btn-target" title="Cycle Target Priority (T)">
+              Target: <strong id="insp-target-label">First</strong> <kbd>T</kbd>
+            </button>
+            <button id="btn-insp-sell" class="btn-sell" title="Sell Tower (X)">
+              Sell <strong id="insp-sell-val">$150</strong> <kbd>X</kbd>
+            </button>
+          </div>
+
+          <div class="upgrade-paths">
+            <button id="btn-upg-a" class="upgrade-card" title="Upgrade Path A (Q)">
+              <div class="upg-top">
+                <span class="upg-badge path-a">PATH A <kbd>Q</kbd></span>
+                <span id="upg-a-pips" class="upg-pips">○○○</span>
+              </div>
+              <div id="upg-a-name" class="upg-name">Long Range Darts</div>
+              <div id="upg-a-desc" class="upg-desc">+28 range and faster darts.</div>
+              <div id="upg-a-cost" class="upg-cost">$90</div>
+            </button>
+
+            <button id="btn-upg-b" class="upgrade-card" title="Upgrade Path B (E)">
+              <div class="upg-top">
+                <span class="upg-badge path-b">PATH B <kbd>E</kbd></span>
+                <span id="upg-b-pips" class="upg-pips">○○○</span>
+              </div>
+              <div id="upg-b-name" class="upg-name">Sharp Shots</div>
+              <div id="upg-b-desc" class="upg-desc">+2 pierce per dart.</div>
+              <div id="upg-b-cost" class="upg-cost">$140</div>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Co-op Chat & Emote Drawer -->
+    <div id="chat-drawer" class="chat-drawer hidden" aria-label="Co-op Chat">
+      <div class="chat-header">
+        <span>Co-op Comms</span>
+        <button id="btn-chat-close" class="btn-chip">✕</button>
+      </div>
+      <div class="emote-row">
+        <button class="emote-btn" data-emote="Need Cash! 💰">Need Cash!</button>
+        <button class="emote-btn" data-emote="Ready! ✅">Ready!</button>
+        <button class="emote-btn" data-emote="Camo / Lead! 👀">Camo/Lead!</button>
+        <button class="emote-btn" data-emote="Nice Pop! 🔥">Nice!</button>
+      </div>
+      <div id="chat-messages" class="chat-messages"></div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" class="text-input" type="text" maxlength="140" placeholder="Message team... (Esc to play)" autocomplete="off" />
+        <button type="submit" class="btn-primary btn-sm">Send</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Keyboard & Touch Help Modal -->
+  <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="help-modal-title">Controls — Mobile, Keyboard &amp; Mouse</h2>
+        <button id="btn-help-close" class="btn-chip">✕</button>
+      </div>
+      <div class="help-grid">
+        <div class="help-section">
+          <h3>Keyboard (Desktop &amp; Mobile Keyboards)</h3>
+          <ul class="shortcut-list">
+            <li><span>Move Map Cursor</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>Arrows</kbd></span></li>
+            <li><span>Precision Slow Move</span><span>Hold <kbd>Shift</kbd> + Move</span></li>
+            <li><span>Pick Tower to Build</span><span><kbd>1</kbd> – <kbd>8</kbd></span></li>
+            <li><span>Place / Select Tower</span><span><kbd>Enter</kbd></span></li>
+            <li><span>Cycle Placed Towers</span><span><kbd>Tab</kbd> / <kbd>[</kbd> <kbd>]</kbd></span></li>
+            <li><span>Upgrade Path A / B</span><span><kbd>Q</kbd> / <kbd>E</kbd></span></li>
+            <li><span>Change Targeting</span><span><kbd>T</kbd></span></li>
+            <li><span>Sell Selected Tower</span><span><kbd>X</kbd> / <kbd>Del</kbd></span></li>
+            <li><span>Cancel / Close</span><span><kbd>Esc</kbd></span></li>
+            <li><span>Start Next Round</span><span><kbd>Space</kbd> / <kbd>N</kbd></span></li>
+            <li><span>Speed 1x / 2x / 3x</span><span><kbd>F</kbd></span></li>
+            <li><span>Pause / Mute</span><span><kbd>P</kbd> / <kbd>M</kbd></span></li>
+            <li><span>Co-op Send $100 / Ping / Chat</span><span><kbd>G</kbd> / <kbd>V</kbd> / <kbd>C</kbd></span></li>
+          </ul>
+        </div>
+        <div class="help-section">
+          <h3>Touch &amp; Mouse</h3>
+          <ul class="touch-list">
+            <li><strong>Build:</strong> Tap any tower in the dock, then tap or drag on the map. On touchscreens, the tower floats slightly above your finger so you can aim cleanly!</li>
+            <li><strong>Inspect &amp; Upgrade:</strong> Tap any placed tower to open upgrades, targeting, and sell.</li>
+            <li><strong>Co-op Cash:</strong> Tap a teammate's chip in the top HUD (or press <kbd>G</kbd>) to gift $100.</li>
+            <li><strong>Bloon Tips:</strong> Black = bomb-proof, White = ice-proof, Lead = needs Bomb/Fire/Plasma/Metal, Camo = needs Camo vision!</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause / Match Menu Modal -->
+  <div id="pause-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pause-modal-title">
+    <div class="modal-card modal-compact">
+      <div class="modal-header">
+        <h2 id="pause-modal-title">Game Paused</h2>
+        <button id="btn-pause-resume-x" class="btn-chip">✕</button>
+      </div>
+      <div id="pause-room-info" class="pause-room-info hidden"></div>
+      <div id="pause-party-section" class="pause-party-section hidden">
+        <div class="section-label">Party Members</div>
+        <ul id="pause-party-list" class="player-roster"></ul>
+      </div>
+      <div class="modal-btn-stack">
+        <button id="btn-pause-resume" class="btn-primary">Resume Game</button>
+        <button id="btn-pause-restart" class="btn-secondary">Restart Match</button>
+        <button id="btn-pause-help" class="btn-secondary">Controls &amp; Shortcuts</button>
+        <button id="btn-pause-quit" class="btn-danger">Back to Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Game Over Modal -->
+  <div id="end-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="end-modal-title">
+    <div class="modal-card modal-compact">
+      <div class="end-badge" id="end-badge">VICTORY!</div>
+      <h2 id="end-modal-title">All Bloons Popped!</h2>
+      <p id="end-modal-subtitle" class="end-subtitle">You conquered Round 40!</p>
+      <div id="end-stats-list" class="end-stats-list"></div>
+      <div class="modal-btn-stack">
+        <button id="btn-end-freeplay" class="btn-primary hidden">Continue Endless Freeplay ▶</button>
+        <button id="btn-end-restart" class="btn-secondary">Play Again</button>
+        <button id="btn-end-menu" class="btn-danger">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js?v=1.4"></script>
+</body>
+</html>

@@ -1,4 +1,12 @@
-# Bloons Web TD — Browser & Co-op Tower Defense
+# Pixel Arcade
+
+Open the site root to choose a game. Click or tap a card, or select it with the arrow keys and press Enter. **Bloons TD** opens in the same tab. The lobby’s **All games** link returns to the picker. Existing room links with a `?room=CODE` query still open the co-op lobby.
+
+## Adding a game
+
+In `index.html`, use the Bloons card as a template. Set a relative `href` to the new game, replace the cover, title and genre, and keep the Play action. Remove the placeholder’s `aria-disabled`, `role` and `tabindex` attributes. Keep the `selected` class on the first game only. The keyboard controls discover all cards automatically. The cover art uses a 160 × 104 aspect ratio.
+
+## Bloons Web TD
 
 A zero-build, pure HTML5/ES6 browser version of **Bloons Tower Defense** designed to host effortlessly on **GitHub Pages**, scale cleanly across every screen size, play effortlessly on **mobile devices with a hardware keyboard (or touch)**, and support **2–4 player Co-op Multiplayer** with no backend server required.
 
@@ -34,7 +42,7 @@ No build step or Node.js server is required:
 
 ```bash
 # Run automated simulation unit tests
-node --test tests/simulation.test.mjs
+node --test tests/*.test.mjs
 
 # Serve locally in your browser
 python3 -m http.server 8080

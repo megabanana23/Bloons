@@ -4,6 +4,9 @@ export class SoundEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    try {
+      this.muted = localStorage.getItem('pixel-arcade-muted') === 'true';
+    } catch { /* Use the default when storage is unavailable. */ }
     this.volume = 0.35;
     this.lastPopTime = 0;
   }
@@ -22,6 +25,7 @@ export class SoundEngine {
 
   toggleMute() {
     this.muted = !this.muted;
+    try { localStorage.setItem('pixel-arcade-muted', String(this.muted)); } catch {}
     return this.muted;
   }
 
