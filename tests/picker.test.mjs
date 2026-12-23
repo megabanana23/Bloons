@@ -8,7 +8,7 @@ const read = path => readFileSync(new URL(path, root), 'utf8');
 const html = read('index.html');
 
 test('picker assets and game links resolve under the project directory', () => {
-  for (const file of ['index.html', 'tower-defense.html']) {
+  for (const file of ['index.html', 'tower-defense.html', 'angry-birds.html']) {
     for (const [, path] of read(file).matchAll(/(?:href|src)="(\.\/[^"?]*)/g)) {
       accessSync(new URL(path, root));
     }
@@ -17,6 +17,7 @@ test('picker assets and game links resolve under the project directory', () => {
     accessSync(new URL('arcade/' + path, root));
   }
   assert.match(read('tower-defense.html'), /class="arcade-link" href="\.\/index.html"/);
+  assert.match(read('angry-birds.html'), /class="arcade-link" href="\.\/index.html"/);
 });
 
 test('old room links bypass the picker and keep the code and other parameters', () => {
@@ -57,10 +58,11 @@ test('arrow keys wrap, Enter launches the selected game, and placeholders have n
   press('ArrowLeft');
   assert.ok(games.at(-1).classList.has('selected'));
   press('Enter');
+  assert.deepEqual(launches, ['./tower-defense.html']);
   press('ArrowLeft');
   press('Enter');
-  assert.equal(launches.length, 1);
+  assert.deepEqual(launches, ['./tower-defense.html', './angry-birds.html']);
   press('ArrowLeft');
   press('Enter');
-  assert.equal(launches.length, 2);
+  assert.deepEqual(launches, ['./tower-defense.html', './angry-birds.html', './tower-defense.html']);
 });

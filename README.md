@@ -1,10 +1,19 @@
 # Pixel Arcade
 
-Open the site root to choose a game. Click or tap a card, or select it with the arrow keys and press Enter. **Bloons TD** opens in the same tab. The lobby’s **All games** link returns to the picker. Existing room links with a `?room=CODE` query still open the co-op lobby.
+Open the site root to choose a game. Click or tap a card, or select it with the arrow keys and press Enter. **Bloons TD** and **Angry Birds** open in the same tab. Each game's **All games** link returns to the picker. Existing room links with a `?room=CODE` query still open the Bloons co-op lobby.
 
 ## Adding a game
 
 In `index.html`, use the Bloons card as a template. Set a relative `href` to the new game, replace the cover, title and genre, and keep the Play action. Remove the placeholder’s `aria-disabled`, `role` and `tabindex` attributes. Keep the `selected` class on the first game only. The keyboard controls discover all cards automatically. The cover art uses a 160 × 104 aspect ratio.
+
+## Angry Birds
+
+A zero-build, pure HTML5/ES6 2D rigid-body physics puzzle game in Pixel Arcade (`angry-birds.html`):
+
+- **True 2D Rigid-Body Impulse Physics**: Oriented box & circle collision detection (SAT + 2-point contact clipping), sequential impulse solver, friction, sleeping bodies, realistic collapsing stacks, rolling boulders, and chain-reacting TNT crates.
+- **5 Playable Birds with Mid-Air Powers** (tap or press `Space` mid-air): Red (*Battle Pulse*), Chuck (*Supersonic Dash* vs wood), The Blues (*Triple Split* vs glass), Bomb (*Shockwave Blast* vs stone), and Matilda (*Egg Bomber* + upward boost).
+- **12 Handcrafted Levels across 3 Worlds**: *Sunset Mesa*, *Emerald Meadow*, and *Twilight Fortress* culminating in *King Pig's Crown*, with 3-star scoring, unused bird bonuses, and `localStorage` progress persistence.
+- **Mouse, Touch & Full Keyboard Controls**: Drag slingshot to aim, drag sky to pan, toggle full-arena overview (`V`), or aim smoothly with `WASD`/Arrows (`Shift` for fine precision), `Space`/`Enter` to fire & trigger abilities, and `R` for instant restart.
 
 ## Bloons Web TD
 
