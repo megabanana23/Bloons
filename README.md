@@ -1,10 +1,19 @@
 # Pixel Arcade
 
-Open the site root to choose a game. Click or tap a card, or select it with the arrow keys and press Enter. **Bloons TD** and **Angry Birds** open in the same tab. Each game's **All games** link returns to the picker. Existing room links with a `?room=CODE` query still open the Bloons co-op lobby.
+Open the site root to choose a game. Click or tap a card, or select it with the arrow keys and press Enter. **Bloons TD**, **Angry Birds**, and **Cutting Up** open in the same tab. Each game's **All games** link returns to the picker. Existing room links with a `?room=CODE` query still open the Bloons co-op lobby.
 
 ## Adding a game
 
 In `index.html`, use the Bloons card as a template. Set a relative `href` to the new game, replace the cover, title and genre, and keep the Play action. Remove the placeholder’s `aria-disabled`, `role` and `tabindex` attributes. Keep the `selected` class on the first game only. The keyboard controls discover all cards automatically. The cover art uses a 160 × 104 aspect ratio.
+
+## Cutting Up Racing
+
+A zero-build, pure HTML5/ES6/WebGL 3D highway traffic weaving racer in Pixel Arcade (`cutting-up.html`):
+
+- **Custom Zero-Dependency WebGL 3D Engine**: Stylized low-poly 3D rendering across 3 maps (*City Night Highway*, *Red Rock Canyon*, and *Alpine Mountain Pass*), One-Way (3-lane) & Two-Way (4-lane with `2×` oncoming bonus) traffic modes, and Clear Dry / Rain (`1.5×` cash, `86%` wet grip) conditions.
+- **13 Unlockable Vehicles & Interactive 3D Garage**: 11 cars (*Hot Hatch* through *Supercar* and score-unlocked *Track RS*) + 2 motorcycles (*Street Bike* & *Superbike*), drag-to-orbit 3D turntable, live engine revving (`Space`), exhausts, Pops & Bangs 3D flames, Stage 2 tunes, rims, wheel styles, camber/stance, aero spoilers, window tints/rider helmets, paints, and neon underglow.
+- **3 Camera Views & Street Rivals**: Switch live between *Chase Cam*, *Hood Cam*, and *1st-Person Cockpit/Rider Cam* (with turning steering wheel & functional rear-view mirror), race Solo or join *Street Rivals* packs, and climb the *Weekly Leaderboard*.
+- **Full Keyboard, Gamepad & Touch Controls**: `WASD`/Arrows to steer & accelerate, `S`/`Space` to brake, `C` camera, `M` mute, `Esc`/`P` pause, `R` instant retry, plus automatic responsive touch pedals on mobile/tablet screens.
 
 ## Angry Birds
 

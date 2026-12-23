@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0d16" />
+  <title>Cutting Up Racing — Pixel Arcade</title>
+  <link rel="icon" href="./arcade/pad.png" />
+  <link rel="stylesheet" href="./cutting-up/style.css?v=1.0" />
+</head>
+<body>
+  <!-- ==================== LIVE 3D WEBGL + 2D FX STAGE ==================== -->
+  <div class="stage-wrap">
+    <canvas id="gl-canvas" aria-label="Cutting Up 3D highway racing canvas"></canvas>
+    <canvas id="fx-canvas" aria-hidden="true"></canvas>
+  </div>
+
+  <!-- ==================== 1. INITIAL LANDING SCREEN ==================== -->
+  <section id="landing-overlay" class="overlay" aria-label="Cutting Up Racing Title Screen">
+    <div class="landing-top">
+      <a class="arcade-link" href="./index.html">← All games</a>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="btn-landing-mute" class="util-pill" type="button" aria-label="Toggle Sound">🔊 Sound On</button>
+        <button id="btn-landing-settings" class="util-pill" type="button">⚙ Settings</button>
+      </div>
+    </div>
+
+    <div class="landing-center">
+      <div class="landing-card">
+        <div class="brand-row">
+          <div class="bolt-emblem" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z" fill="#f5b833" stroke="#f25c43" stroke-width="1.4" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">Cutting Up <span class="accent">Racing</span></h1>
+            <p class="brand-sub">High Speed Traffic Racing</p>
+          </div>
+        </div>
+
+        <div class="player-strip">
+          <div class="stat-chip">
+            <span class="stat-chip-label">Total Cash</span>
+            <span id="land-cash" class="stat-chip-val val-cash num">$25,000</span>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-chip-label">High Score</span>
+            <span id="land-highscore" class="stat-chip-val val-gold num">0</span>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-chip-label">Active Car</span>
+            <span id="land-car" class="stat-chip-val">Hot Hatch · 245 HP</span>
+          </div>
+        </div>
+
+        <div class="landing-actions">
+          <button id="btn-solo-run" class="btn btn-coral cta-wide" type="button">
+            <span class="cta-main">
+              <strong>Solo Run</strong>
+              <small id="land-solo-sub">Singleplayer · City Night Highway</small>
+            </span>
+            <span style="font-size:18px;">▶</span>
+          </button>
+
+          <button id="btn-rivals-open" class="btn btn-blue cta-wide" type="button">
+            <span class="cta-main">
+              <strong>Street Rivals</strong>
+              <small>Live Highway Packs · 3 Active Routes</small>
+            </span>
+            <span class="live-pill">LIVE</span>
+          </button>
+
+          <div class="landing-row-2">
+            <button id="btn-open-dashboard" class="btn" type="button">Garage &amp; Settings</button>
+            <button id="btn-open-leaderboard" class="btn" type="button">Weekly Leaderboard</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="landing-footer">
+      <span id="land-driver-badge">Driver: <strong>racer</strong></span>
+      <span>WASD / Arrows to Drive · C Camera · Esc Pause</span>
+    </div>
+  </section>
+
+  <!-- ==================== 2. FULL 3-COLUMN MAIN DASHBOARD ==================== -->
+  <section id="dashboard-overlay" class="overlay overlay-scrim hidden" aria-label="Main Dashboard">
+    <header class="dash-topbar">
+      <div class="dash-top-left">
+        <a class="arcade-link" href="./index.html">← All games</a>
+        <div class="bolt-emblem" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z" fill="#f5b833" stroke="#f25c43" stroke-width="1.4" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <strong style="font-size:16px;letter-spacing:0.03em;">CUTTING UP <span style="color:var(--coral);">RACING</span></strong>
+      </div>
+
+      <div class="dash-top-right">
+        <div class="vol-inline">
+          <button id="btn-dash-mute" type="button" style="background:none;border:none;cursor:pointer;font-size:15px;padding:0;" aria-label="Mute">🔊</button>
+          <input id="dash-master-vol" type="range" min="0" max="100" value="85" aria-label="Master Volume" />
+          <span id="dash-vol-pct" class="num" style="min-width:32px;text-align:right;">85%</span>
+        </div>
+        <div class="dash-metric">
+          <small>TOTAL CASH</small>
+          <strong id="dash-cash" class="val-cash num">$25,000</strong>
+        </div>
+        <div class="dash-metric">
+          <small>HIGH SCORE</small>
+          <strong id="dash-highscore" class="val-gold num">0</strong>
+        </div>
+        <div class="dash-metric">
+          <small>TOP SPEED</small>
+          <strong id="dash-topspeed" class="num">0 KM/H</strong>
+        </div>
+        <button id="btn-edit-driver" class="btn" type="button" style="padding:7px 12px;font-size:12px;">
+          Driver: <span id="dash-driver-name">racer</span> ✎
+        </button>
+      </div>
+    </header>
+
+    <div class="dash-grid">
+      <!-- Left: Active Vehicle Card -->
+      <div class="dash-panel">
+        <div class="panel-eyebrow">
+          <span>Active Vehicle</span>
+          <span id="dash-owned-count" class="val-gold">1/13 OWNED</span>
+        </div>
+        <div>
+          <h2 id="dash-car-name" class="active-car-title">Hot Hatch</h2>
+          <p id="dash-car-engine" class="active-car-engine">2.0L Turbo I4 · 6SPD</p>
+        </div>
+        <div class="spec-row">
+          <div class="spec-box">
+            <small>Power</small>
+            <strong id="dash-car-hp" class="num">245 HP</strong>
+          </div>
+          <div class="spec-box">
+            <small>Top Speed</small>
+            <strong id="dash-car-speed" class="num">258 KM/H</strong>
+          </div>
+        </div>
+        <div class="paint-badge">
+          <span><span id="dash-paint-dot" class="swatch-dot"></span><span id="dash-paint-name">Pearl White</span></span>
+          <span id="dash-tune-label" style="color:var(--gold);">Tune: Stock</span>
+        </div>
+        <button id="btn-open-garage" class="btn btn-gold-outline" type="button" style="margin-top:auto;padding:13px;">
+          Open Garage &amp; Customize
+        </button>
+      </div>
+
+      <!-- Center: Controls & Settings -->
+      <div class="dash-panel">
+        <div class="panel-eyebrow"><span>Controls &amp; System</span></div>
+        <div class="key-grid">
+          <div class="key-item"><span>Accelerate</span><span><kbd>W</kbd><kbd>↑</kbd></span></div>
+          <div class="key-item"><span>Brake</span><span><kbd>S</kbd><kbd>Space</kbd></span></div>
+          <div class="key-item"><span>Steer</span><span><kbd>A</kbd><kbd>D</kbd><kbd>←</kbd><kbd>→</kbd></span></div>
+          <div class="key-item"><span>Camera</span><kbd>C</kbd></div>
+          <div class="key-item"><span>Pause</span><span><kbd>Esc</kbd><kbd>P</kbd></span></div>
+          <div class="key-item"><span>Quick Retry</span><kbd>R</kbd></div>
+        </div>
+        <p style="margin:0;font-size:12px;color:var(--muted);line-height:1.45;">
+          Slice close past highway traffic above 95 KM/H to chain <strong>Clean Cuts</strong> and gold <strong>Lane Splits</strong> for up to <strong>15×</strong> score combos.
+        </p>
+        <button id="btn-dash-settings" class="btn" type="button" style="margin-top:auto;">⚙ Settings</button>
+      </div>
+
+      <!-- Right: Game Modes -->
+      <div class="dash-panel">
+        <div class="panel-eyebrow"><span>Play Modes</span></div>
+        <button id="btn-dash-solo" class="btn btn-coral cta-wide" type="button">
+          <span class="cta-main">
+            <strong>Singleplayer</strong>
+            <small>Choose map, traffic &amp; weather</small>
+          </span>
+          <span>▶</span>
+        </button>
+        <button id="btn-dash-rivals" class="btn btn-blue cta-wide" type="button">
+          <span class="cta-main">
+            <strong>Street Rivals</strong>
+            <small>Weave alongside live highway packs</small>
+          </span>
+          <span class="live-pill">LIVE</span>
+        </button>
+        <button id="btn-dash-leaderboard" class="btn cta-wide" type="button">
+          <span class="cta-main">
+            <strong>Weekly Leaderboard</strong>
+            <small>Compare top scores across all 3 maps</small>
+          </span>
+          <span>🏆</span>
+        </button>
+        <button id="btn-back-landing" class="btn" type="button" style="margin-top:auto;">← Title Screen</button>
+      </div>
+    </div>
+
+    <div style="text-align:center;font-size:12px;color:var(--muted);">
+      Auto-saved locally · Unlock the Track RS by scoring 1,000,000 in a run!
+    </div>
+  </section>
+
+  <!-- ==================== 3. INTERACTIVE 3D GARAGE ==================== -->
+  <section id="garage-overlay" class="overlay hidden" aria-label="3D Garage and Customizer">
+    <header class="garage-top">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button id="btn-garage-back" class="btn" type="button" style="padding:8px 12px;">← Back</button>
+        <div>
+          <strong style="font-size:16px;letter-spacing:0.04em;">GARAGE &amp; CUSTOMIZER</strong>
+          <div style="font-size:11px;color:var(--muted);">Drag center view to orbit · Preview any vehicle or upgrade live in 3D</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div style="text-align:right;">
+          <div style="font-size:10px;color:var(--muted);font-weight:800;">BANK BALANCE</div>
+          <div id="garage-cash" class="num val-cash" style="font-size:18px;font-weight:900;">$25,000</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="garage-body">
+      <!-- Left: Vehicle Roster -->
+      <aside class="garage-side">
+        <div id="garage-cat-tabs" class="tab-strip"></div>
+        <div id="garage-vehicle-list" class="scroll-list"></div>
+      </aside>
+
+      <!-- Center: Live 3D Orbit Area & Action Bar -->
+      <div id="garage-orbit-zone" class="garage-viewport-hint">
+        <div id="garage-car-banner" style="background:rgba(12,16,28,0.82);border:1px solid var(--border);border-radius:12px;padding:8px 16px;text-align:center;backdrop-filter:blur(10px);">
+          <div id="garage-preview-name" style="font-size:20px;font-weight:900;">Hot Hatch</div>
+          <div id="garage-preview-sub" style="font-size:12px;color:var(--muted);">2.0L Turbo I4 · 6 speed · Street</div>
+        </div>
+
+        <div class="garage-bottom-bar">
+          <button id="btn-rev-engine" class="btn" type="button">🔥 Rev Engine (Hold Space)</button>
+          <button id="btn-garage-action" class="btn btn-coral" type="button">Drive This Car ▶</button>
+        </div>
+      </div>
+
+      <!-- Right: Live Stats & 4 Customization Tabs -->
+      <aside class="garage-side">
+        <div class="stat-bars">
+          <div class="stat-bar-row">
+            <span>POWER</span>
+            <div class="bar-track"><div id="bar-hp" class="bar-fill" style="width:40%;"></div></div>
+            <span id="val-hp" class="num" style="text-align:right;">245 HP</span>
+          </div>
+          <div class="stat-bar-row">
+            <span>TOP SPEED</span>
+            <div class="bar-track"><div id="bar-speed" class="bar-fill" style="width:65%;"></div></div>
+            <span id="val-speed" class="num" style="text-align:right;">258 KM/H</span>
+          </div>
+          <div class="stat-bar-row">
+            <span>GRIP</span>
+            <div class="bar-track"><div id="bar-grip" class="bar-fill" style="width:86%;"></div></div>
+            <span id="val-grip" class="num" style="text-align:right;">86</span>
+          </div>
+        </div>
+
+        <div id="garage-custom-tabs" class="tab-strip"></div>
+        <div id="garage-parts-list" class="scroll-list"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ==================== 4. LIVE DRIVING HUD ==================== -->
+  <section id="hud-overlay" class="hidden" aria-label="Driving HUD">
+    <div class="hud-top">
+      <div class="score-card">
+        <div class="score-top-row">
+          <span id="hud-score" class="score-value num">0</span>
+          <span id="hud-mult" class="mult-badge num">×1</span>
+        </div>
+        <div class="combo-track"><div id="hud-combo-bar" class="combo-fill"></div></div>
+        <div class="score-meta-row num">
+          <span id="hud-time">0:00</span>
+          <span id="hud-dist">0.00 KM</span>
+          <span id="hud-cash" class="score-cash">$0</span>
+        </div>
+        <div id="hud-oncoming" class="oncoming-pill hidden">⚡ 2× ONCOMING</div>
+        <div id="hud-callouts" class="callout-feed"></div>
+      </div>
+
+      <div class="hud-utils">
+        <span id="hud-fps" class="util-pill fps-pill hidden">60 FPS</span>
+        <button id="btn-hud-cam" class="util-pill" type="button">📷 CHASE CAM</button>
+        <button id="btn-hud-mute" class="util-pill" type="button" aria-label="Toggle Mute">🔊</button>
+        <button id="btn-hud-pause" class="util-pill" type="button" aria-label="Pause">⏸</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div id="tacho-card" class="tacho-card">
+        <div id="rpm-blocks" class="rpm-blocks">
+          <div class="rpm-seg"></div><div class="rpm-seg"></div><div class="rpm-seg"></div><div class="rpm-seg"></div>
+          <div class="rpm-seg"></div><div class="rpm-seg"></div><div class="rpm-seg"></div><div class="rpm-seg"></div>
+        </div>
+        <svg class="rpm-arc-svg" viewBox="0 0 220 18" preserveAspectRatio="none">
+          <path d="M 4 14 Q 110 2 216 14" stroke="rgba(255,255,255,0.12)" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <path id="rpm-arc-fill" d="M 4 14 Q 110 2 216 14" stroke="url(#rpmGrad)" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-dasharray="220" stroke-dashoffset="160"/>
+          <defs>
+            <linearGradient id="rpmGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#38d6ff"/>
+              <stop offset="65%" stop-color="#f5b833"/>
+              <stop offset="100%" stop-color="#f43f5e"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="tacho-readout">
+          <div class="speed-group">
+            <span id="hud-speed" class="speed-num num">104</span>
+            <span id="hud-speed-unit" class="speed-unit">KM/H</span>
+          </div>
+          <div id="hud-gear-box" class="gear-box">
+            <small id="hud-gear-label">GEAR</small>
+            <strong id="hud-gear" class="num">3</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile / Touch On-Screen Controls -->
+      <div class="touch-controls" aria-label="Touch driving controls">
+        <button id="touch-left" class="touch-pad" type="button" aria-label="Steer Left">◀</button>
+        <button id="touch-right" class="touch-pad" type="button" aria-label="Steer Right">▶</button>
+        <button id="touch-brake" class="touch-pad brake" type="button" aria-label="Brake">BRAKE</button>
+        <button id="touch-gas" class="touch-pad gas" type="button" aria-label="Gas">GAS</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 5. SINGLEPLAYER SETUP MODAL ==================== -->
+  <div id="setup-modal" class="modal-wrap hidden" role="dialog" aria-modal="true" aria-label="Your Next Run">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Your Next Run</h2>
+        <button id="btn-setup-close" class="btn" type="button" style="padding:7px 12px;">✕</button>
+      </div>
+
+      <div>
+        <div class="section-label">Road (3 Maps)</div>
+        <div id="setup-maps" class="choice-grid-3"></div>
+      </div>
+
+      <div>
+        <div class="section-label">Traffic (2 Modes)</div>
+        <div id="setup-traffic" class="choice-grid-2"></div>
+      </div>
+
+      <div>
+        <div class="section-label">Weather (2 Conditions)</div>
+        <div id="setup-weather" class="choice-grid-2"></div>
+      </div>
+
+      <div class="setup-footer">
+        <div id="setup-summary" style="font-size:13px;color:var(--muted);font-weight:700;"></div>
+        <button id="btn-start-driving" class="btn btn-coral" type="button" style="padding:12px 22px;font-size:14px;">
+          Start Driving ▶
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 6. STREET RIVALS LOBBIES MODAL ==================== -->
+  <div id="rivals-modal" class="modal-wrap hidden" role="dialog" aria-modal="true" aria-label="Street Rivals Lobbies">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <h2>Street Rivals Lobbies</h2>
+          <span class="live-pill">LIVE PACKS</span>
+        </div>
+        <button id="btn-rivals-close" class="btn" type="button" style="padding:7px 12px;">✕</button>
+      </div>
+      <p style="margin:0;font-size:13px;color:var(--muted);">
+        Drop directly onto active highway routes alongside high-speed street rivals weaving through live traffic!
+      </p>
+      <div id="rivals-lobby-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 7. WEEKLY LEADERBOARD MODAL ==================== -->
+  <div id="leaderboard-modal" class="modal-wrap hidden" role="dialog" aria-modal="true" aria-label="Weekly Leaderboard">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Weekly Leaderboard</h2>
+        <button id="btn-lb-close" class="btn" type="button" style="padding:7px 12px;">✕</button>
+      </div>
+      <div id="lb-filter-tabs" class="tab-strip"></div>
+      <div style="overflow-x:auto;">
+        <table class="lb-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Driver</th>
+              <th>Map</th>
+              <th>Vehicle</th>
+              <th>Cuts</th>
+              <th>Score</th>
+            </tr>
+          </thead>
+          <tbody id="lb-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 8. SETTINGS MODAL ==================== -->
+  <div id="settings-modal" class="modal-wrap hidden" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>System / Settings</h2>
+        <button id="btn-settings-close" class="btn" type="button" style="padding:7px 12px;">✕</button>
+      </div>
+
+      <div class="settings-grid">
+        <div class="setting-group">
+          <div class="section-label">Display &amp; Camera</div>
+          <div class="setting-row">
+            <span>Speed Units</span>
+            <select id="set-units">
+              <option value="kmh">KM/H</option>
+              <option value="mph">MPH</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <span>Graphics Quality</span>
+            <select id="set-quality">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="ultra">Ultra</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <span>Base FOV (<span id="lbl-fov" class="num">65°</span>)</span>
+            <input id="set-fov" type="range" min="55" max="85" value="65" />
+          </div>
+          <div class="setting-row">
+            <span>Sense of Speed</span>
+            <select id="set-sos">
+              <option value="off">Off</option>
+              <option value="subtle">Subtle</option>
+              <option value="arcade">Arcade</option>
+              <option value="intense">Intense</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <span>Hood Cam Height (<span id="lbl-hood" class="num">0 cm</span>)</span>
+            <input id="set-hood" type="range" min="-15" max="25" value="0" />
+          </div>
+          <div class="setting-row">
+            <label for="set-compact">Compact HUD</label>
+            <input id="set-compact" type="checkbox" />
+          </div>
+          <div class="setting-row">
+            <label for="set-reduced">Reduced Motion</label>
+            <input id="set-reduced" type="checkbox" />
+          </div>
+          <div class="setting-row">
+            <label for="set-fps">Show FPS</label>
+            <input id="set-fps" type="checkbox" />
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <div class="section-label">Audio &amp; Controls</div>
+          <div class="setting-row">
+            <span>Master Volume (<span id="lbl-mvol" class="num">85%</span>)</span>
+            <input id="set-mvol" type="range" min="0" max="100" value="85" />
+          </div>
+          <div class="setting-row">
+            <span>Engine &amp; Exhaust (<span id="lbl-evol" class="num">90%</span>)</span>
+            <input id="set-evol" type="range" min="0" max="100" value="90" />
+          </div>
+          <div class="setting-row">
+            <span>Wind &amp; Road (<span id="lbl-wvol" class="num">75%</span>)</span>
+            <input id="set-wvol" type="range" min="0" max="100" value="75" />
+          </div>
+          <div class="setting-row">
+            <span>Turbo, BOV &amp; FX (<span id="lbl-fvol" class="num">80%</span>)</span>
+            <input id="set-fvol" type="range" min="0" max="100" value="80" />
+          </div>
+          <div class="setting-row">
+            <span>Steer Sensitivity (<span id="lbl-sens" class="num">1.00×</span>)</span>
+            <input id="set-sens" type="range" min="60" max="160" value="100" />
+          </div>
+          <div class="setting-row">
+            <span>Steer Linearity (<span id="lbl-lin" class="num">1.25</span>)</span>
+            <input id="set-lin" type="range" min="80" max="180" value="125" />
+          </div>
+          <div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:11.5px;color:var(--muted);">Saved locally</span>
+            <button id="btn-reset-save" class="btn btn-danger" type="button" style="padding:7px 11px;font-size:11px;">Reset Local Progress</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 9. PAUSE OVERLAY ==================== -->
+  <div id="pause-modal" class="modal-wrap hidden" role="dialog" aria-modal="true" aria-label="Game Paused">
+    <div class="modal-card compact">
+      <div class="modal-head">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="bolt-emblem" style="width:32px;height:32px;">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z" fill="#f5b833" stroke="#f25c43" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          </div>
+          <span style="font-size:13px;font-weight:800;letter-spacing:0.12em;color:var(--gold);">CUTTING UP</span>
+        </div>
+        <h2 style="font-style:italic;letter-spacing:0.06em;">PAUSED</h2>
+      </div>
+
+      <div class="metric-grid-3">
+        <div class="metric-tile">
+          <small>Distance</small>
+          <strong id="pause-dist" class="num">0.00 km</strong>
+        </div>
+        <div class="metric-tile">
+          <small>Score</small>
+          <strong id="pause-score" class="num">0</strong>
+        </div>
+        <div class="metric-tile">
+          <small>Cash Earned</small>
+          <strong id="pause-cash" class="num val-cash">+$0</strong>
+        </div>
+      </div>
+
+      <div id="pause-speed-line" style="text-align:center;font-size:13px;color:var(--muted);font-weight:700;"></div>
+
+      <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:9px;">
+        <button id="btn-pause-continue" class="btn btn-gold" type="button">▶ Continue</button>
+        <button id="btn-pause-restart" class="btn" type="button">↻ Restart</button>
+        <button id="btn-pause-menu" class="btn" type="button">⌂ Menu</button>
+      </div>
+      <button id="btn-pause-settings" class="btn" type="button">⚙ Settings</button>
+    </div>
+  </div>
+
+  <!-- ==================== 10. RUN ENDED OVERLAY ==================== -->
+  <div id="gameover-modal" class="modal-wrap hidden" role="dialog" aria-modal="true" aria-label="Run Ended">
+    <div class="modal-card compact">
+      <div class="modal-head">
+        <div>
+          <span style="font-size:11px;font-weight:800;letter-spacing:0.12em;color:var(--coral);">COLLISION DETECTED</span>
+          <h2 style="font-size:24px;font-style:italic;">RUN ENDED</h2>
+        </div>
+        <div id="go-badges" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;"></div>
+      </div>
+
+      <div class="metric-grid-4">
+        <div class="metric-tile">
+          <small>Run Time</small>
+          <strong id="go-time" class="num">0:00</strong>
+          <span id="go-cuts" class="sub">0 clean cuts</span>
+        </div>
+        <div class="metric-tile">
+          <small>Distance</small>
+          <strong id="go-dist" class="num">0.00 km</strong>
+          <span id="go-route" class="sub">City Night Highway</span>
+        </div>
+        <div class="metric-tile">
+          <small>Score</small>
+          <strong id="go-score" class="num val-gold">0</strong>
+          <span id="go-streak" class="sub">Best streak: 0</span>
+        </div>
+        <div class="metric-tile">
+          <small>Cash Earned</small>
+          <strong id="go-cash" class="num val-cash">+$0</strong>
+          <span id="go-bank" class="sub">Bank: $25,000</span>
+        </div>
+      </div>
+
+      <div id="go-speed-line" style="text-align:center;font-size:13px;color:var(--muted);font-weight:700;"></div>
+      <div id="go-mult-pills" class="pill-strip"></div>
+
+      <button id="btn-go-retry" class="btn btn-coral" type="button" style="padding:13px;font-size:14px;">
+        ↻ Play Again (R / Space)
+      </button>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;">
+        <button id="btn-go-garage" class="btn btn-gold-outline" type="button">Garage</button>
+        <button id="btn-go-lb" class="btn" type="button">Leaderboard</button>
+        <button id="btn-go-menu" class="btn" type="button">Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./cutting-up/main.js?v=1.0"></script>
+</body>
+</html>
